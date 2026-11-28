@@ -14,7 +14,9 @@ public final class PairingViewModel {
     public private(set) var computers: [PairedComputer]
     /// What asking each computer found (`check()`), by fingerprint; absent while not asked yet.
     public private(set) var statuses: [String: ServerConnection.PairingStatus] = [:]
+    public private(set) var deviceNames: [String: String] = [:]
     public private(set) var isChecking = false
+    private var deviceNameRevision = 0
     /// Computers that had unpaired this device on their side, found by the last `check()` and forgotten here.
     public private(set) var unpairedThere: [String] = []
     public private(set) var isWorking = false
@@ -126,17 +128,35 @@ public final class PairingViewModel {
         return true
     }
 
+    func renameDevice(on fingerprint: String, to name: String) async throws {
+        let savedName = try await connection.renameDevice(on: fingerprint, to: name)
+        deviceNameRevision += 1
+        if computers.contains(where: { $0.fingerprint == fingerprint }) {
+            deviceNames[fingerprint] = savedName
+        }
+    }
+
     /// Asks every paired computer whether this device is still paired with it; those that unpaired it are forgotten
     /// here and named in `unpairedThere`.
     public func check() async {
         guard !isChecking, !computers.isEmpty else { return }
         let names = Dictionary(computers.map { ($0.fingerprint, $0.name) }, uniquingKeysWith: { a, _ in a })
+        let revision = deviceNameRevision
         isChecking = true
+        defer { isChecking = false }
         let found = await connection.checkPairings()
-        isChecking = false
-        statuses = found
-        unpairedThere = found.filter { $0.value == .revoked }.compactMap { names[$0.key] }.sorted()
+        guard !Task.isCancelled else { return }
+        statuses = found.mapValues(\.status)
+        let revoked = found.filter { $0.value.status == .revoked }.compactMap { names[$0.key] }
+        if !revoked.isEmpty { unpairedThere = (unpairedThere + revoked).sorted() }
         refresh()
+        if revision == deviceNameRevision {
+            for computer in computers {
+                if let name = found[computer.fingerprint]?.deviceName {
+                    deviceNames[computer.fingerprint] = name
+                }
+            }
+        }
     }
 
     public func clearUnpairedThere() { unpairedThere = [] }
@@ -145,5 +165,7 @@ public final class PairingViewModel {
         isPaired = connection.isPaired
         computerName = connection.serverName
         computers = connection.pairedComputers
+        let fingerprints = Set(computers.map(\.fingerprint))
+        deviceNames = deviceNames.filter { fingerprints.contains($0.key) }
     }
 }

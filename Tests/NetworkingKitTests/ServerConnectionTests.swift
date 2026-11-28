@@ -357,8 +357,27 @@ struct ServerConnectionTests {
         }
 
         let found = await connection.checkPairings()
-        #expect(found == ["PIN": .paired, "HOMELAB": .revoked, "OFF": .unreachable])
+        #expect(found.mapValues(\.status) == ["PIN": .paired, "HOMELAB": .revoked, "OFF": .unreachable])
+        #expect(found["PIN"]?.deviceName == "iPhone")
         #expect(connection.pairedComputers.map(\.name) == ["Mac", "Laptop"])
+        #expect(connection.authorization == "Bearer TOKEN")
+    }
+
+    @Test("device rename uses the selected computer's credential without switching computers")
+    func renamesDeviceOnSelectedComputer() async throws {
+        let store = InMemoryCredentialStore(
+            computers: PairedComputers(servers: [stored, homelab], activeFingerprint: "PIN"))
+        let connection = ServerConnection(store: store, sessionFactory: mockSessions)
+        try await connection.unlock(reason: "test")
+
+        MockURLProtocol.handler = { request in
+            #expect(request.url?.absoluteString == "https://100.64.0.9:63129/api/v1/pair")
+            #expect(request.httpMethod == "PATCH")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer HOMELAB-TOKEN")
+            return (200, Data(#"{"name":"工作 iPhone"}"#.utf8))
+        }
+        let name = try await connection.renameDevice(on: "HOMELAB", to: "工作 iPhone")
+        #expect(name == "工作 iPhone")
         #expect(connection.authorization == "Bearer TOKEN")
     }
 

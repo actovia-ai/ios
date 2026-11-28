@@ -274,36 +274,95 @@ public final class ServerConnection: @unchecked Sendable {
         case unreachable
     }
 
+    public struct PairingCheck: Sendable {
+        public let status: PairingStatus
+        public let deviceName: String?
+
+        fileprivate init(_ status: PairingStatus, deviceName: String? = nil) {
+            self.status = status
+            self.deviceName = deviceName
+        }
+    }
+
+    private struct DeviceName: Codable {
+        let name: String
+    }
+
+    /// Reads this device's name and pairing status from each paired computer.
     /// Asks every paired computer whether this device is still paired with it (`GET /api/v1/pair`, over that
     /// computer's own session) — Settings → Computer, as it opens. One that refuses the token was unpaired there
     /// and is forgotten here (`revoked`); one that answers anything else (an older Actovia has no such route) is
     /// taken as paired. Also tells the computers waiting to be told of an unpair here.
-    public func checkPairings() async -> [String: PairingStatus] {
+    public func checkPairings() async -> [String: PairingCheck] {
         let servers: [(PairedServer, URLSession)] = state.withLock {
             (computers?.servers ?? []).map { ($0, sessionLocked(for: $0.fingerprint)) }
         }
-        var found: [String: PairingStatus] = [:]
-        await withTaskGroup(of: (String, PairingStatus).self) { group in
+        var found: [String: PairingCheck] = [:]
+        await withTaskGroup(of: (String, PairingCheck).self) { group in
             for (server, session) in servers {
                 group.addTask { (server.fingerprint, await Self.ask(server, session: session)) }
             }
             for await (fingerprint, status) in group { found[fingerprint] = status }
         }
-        for (fingerprint, status) in found where status == .revoked { revoked(fingerprint: fingerprint) }
+        guard !Task.isCancelled else { return [:] }
+        for (fingerprint, check) in found where check.status == .revoked { revoked(fingerprint: fingerprint) }
         await tellPendingLeaves()
         return found
     }
 
-    private static func ask(_ server: PairedServer, session: URLSession) async -> PairingStatus {
-        for base in server.orderedHosts.map({ server.baseURLString(host: $0) }) {
-            guard let url = URL(string: base)?.appendingPathComponent("/api/v1/pair") else { continue }
+    private static func pairingRequests(for server: PairedServer) -> [URLRequest] {
+        server.orderedHosts.compactMap { host in
+            guard let url = URL(string: server.baseURLString(host: host))?.appendingPathComponent("/api/v1/pair")
+            else { return nil }
             var request = URLRequest(url: url, timeoutInterval: 4)
             request.setValue("Bearer \(server.token)", forHTTPHeaderField: "Authorization")
-            guard let (_, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse
-            else { continue }
-            return http.statusCode == 401 ? .revoked : .paired
+            return request
         }
-        return .unreachable
+    }
+
+    private static func ask(_ server: PairedServer, session: URLSession) async -> PairingCheck {
+        for request in pairingRequests(for: server) {
+            if Task.isCancelled { break }
+            guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse
+            else { continue }
+            if http.statusCode == 401 { return PairingCheck(.revoked) }
+            let name = http.statusCode == 200 ? (try? JSONDecoder().decode(DeviceName.self, from: data))?.name : nil
+            return PairingCheck(.paired, deviceName: name)
+        }
+        return PairingCheck(.unreachable)
+    }
+
+    /// Sets this device's name on the selected computer, using its own credential and pinned session.
+    public func renameDevice(on fingerprint: String, to name: String) async throws -> String {
+        let target: (PairedServer, URLSession)? = state.withLock {
+            guard let paired = computers?.servers.first(where: { $0.fingerprint == fingerprint }) else { return nil }
+            return (paired, sessionLocked(for: paired.fingerprint))
+        }
+        guard let (paired, session) = target else { throw URLError(.notConnectedToInternet) }
+
+        let body = try JSONEncoder().encode(DeviceName(name: name))
+        var lastError: Error = URLError(.cannotConnectToHost)
+        for var request in Self.pairingRequests(for: paired) {
+            try Task.checkCancellation()
+            request.httpMethod = "PATCH"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+
+            let data: Data
+            let response: URLResponse
+            do {
+                (data, response) = try await session.data(for: request)
+            } catch {
+                lastError = error
+                continue
+            }
+            guard let http = response as? HTTPURLResponse else { continue }
+            guard http.statusCode == 200 else {
+                throw URLError(.badServerResponse)
+            }
+            return try JSONDecoder().decode(DeviceName.self, from: data).name
+        }
+        throw lastError
     }
 
     /// Forget the current computer: unpaired here. Another paired computer, if there is one, becomes the current one.

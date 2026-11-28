@@ -9,7 +9,9 @@ import UIKit
 /// paired with several computers (a home Mac mini with the release, a laptop with a
 /// development build): each is a row, a tap makes it the current one, a swipe unpairs it.
 struct PairingSection: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: PairingViewModel
+    @State private var renaming: PairedComputer?
     @State private var isScanning = false
     /// A link the scanner found; acted on once its screen has been popped, so
     /// the result alert isn't presented into a transition and lost.
@@ -41,6 +43,9 @@ struct PairingSection: View {
         Section {
             ForEach(viewModel.computers) { computer in
                 computerRow(computer)
+                if style == .settings {
+                    deviceNameRow(computer)
+                }
             }
             if viewModel.isWorking {
                 HStack(spacing: 12) {
@@ -78,8 +83,18 @@ struct PairingSection: View {
         .onChange(of: isScanning) { _, showing in
             if !showing { pairWithScannedLink() }
         }
-        // Each computer is asked whether it still knows this device: one unpaired there goes here too.
-        .task { await viewModel.check() }
+        .task(id: scenePhase) {
+            guard style == .settings, scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await viewModel.check()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+        .sheet(item: $renaming) { computer in
+            DeviceNameEditor(name: viewModel.deviceNames[computer.fingerprint] ?? "", computer: computer.name) { name in
+                try await viewModel.renameDevice(on: computer.fingerprint, to: name)
+            }
+        }
         .alert(
             "ios:settings.pairing.unpairedThereTitle",
             isPresented: Binding(
@@ -172,6 +187,26 @@ struct PairingSection: View {
         }
     }
 
+    private func deviceNameRow(_ computer: PairedComputer) -> some View {
+        Button {
+            renaming = computer
+        } label: {
+            LabeledContent {
+                HStack(spacing: 6) {
+                    if let name = viewModel.deviceNames[computer.fingerprint] {
+                        Text(verbatim: name).lineLimit(1)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(.secondary)
+            } label: {
+                Text("ios:settings.pairing.deviceName").foregroundStyle(.primary)
+            }
+        }
+    }
+
     private var unpairTitle: String {
         guard let name = confirmUnpair?.name else { return "" }
         return String(
@@ -235,6 +270,79 @@ struct PairingSection: View {
             if await viewModel.pair(from: text) {
                 addingComputer = false
                 onChange()
+            }
+        }
+    }
+}
+
+private struct DeviceNameEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var nameFocused: Bool
+    @State private var draft: String
+    @State private var isSaving = false
+    @State private var saveFailed = false
+    let name: String
+    let computer: String
+    let save: (String) async throws -> Void
+
+    init(name: String, computer: String, save: @escaping (String) async throws -> Void) {
+        self.name = name
+        self.computer = computer
+        self.save = save
+        _draft = State(initialValue: name)
+    }
+
+    private var trimmedName: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSave: Bool {
+        !isSaving && !trimmedName.isEmpty && trimmedName != name && trimmedName.utf16.count <= 64
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("ios:settings.pairing.deviceName", text: $draft)
+                        .focused($nameFocused)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .onSubmit { submit() }
+                        .disabled(isSaving)
+                } header: {
+                    Text(verbatim: computer)
+                }
+                if saveFailed {
+                    Section {
+                        Text("ios:settings.pairing.renameDeviceFailed").foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle(Text("ios:settings.pairing.renameDevice"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("common:action.cancel") { dismiss() }.disabled(isSaving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("common:action.save") { submit() }.disabled(!canSave)
+                }
+            }
+            .task { nameFocused = true }
+        }
+        .interactiveDismissDisabled(isSaving)
+    }
+
+    private func submit() {
+        guard canSave else { return }
+        let submitted = trimmedName
+        isSaving = true
+        saveFailed = false
+        Task {
+            defer { isSaving = false }
+            do {
+                try await save(submitted)
+                dismiss()
+            } catch {
+                saveFailed = true
             }
         }
     }
