@@ -1,15 +1,16 @@
 import NetworkingKit
 import OdyKit
 import SwiftUI
+import UIKit
 
 /// What an unpaired device opens on: what this app is, and the way to pair — the same scan and paste as Settings →
 /// Computer, so there is one pairing flow. Without it the app opened on a chat that could only fail.
 public struct PairingWelcomeView: View {
-    let connection: ServerConnection
+    @State private var pairing: PairingViewModel
     let onPaired: () -> Void
 
     public init(connection: ServerConnection, onPaired: @escaping () -> Void) {
-        self.connection = connection
+        _pairing = State(initialValue: PairingViewModel(connection: connection, deviceName: UIDevice.current.name))
         self.onPaired = onPaired
     }
 
@@ -43,8 +44,8 @@ public struct PairingWelcomeView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                PairingSection(connection: connection, style: .welcome) {
-                    if connection.isPaired { onPaired() }
+                PairingSection(viewModel: pairing, style: .welcome) {
+                    if pairing.isPaired { onPaired() }
                 }
 
                 Section {

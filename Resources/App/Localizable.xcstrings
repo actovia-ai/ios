@@ -12969,6 +12969,84 @@
         }
       }
     },
+    "common:action.edit" : {
+      "comment" : "Swipe action to edit the name of this device on a paired computer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編集"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편집"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "編輯"
+          }
+        }
+      }
+    },
     "common:action.retry" : {
       "comment" : "Button that repeats a failed request.",
       "extractionState" : "manual",
@@ -50640,73 +50718,73 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippe auf einen Computer, um zu ihm zu wechseln. Wische, um die Kopplung aufzuheben."
+            "value" : "Tippe auf einen Computer, um zu ihm zu wechseln. Wische zum Bearbeiten oder Entkoppeln."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap a computer to switch to it. Swipe to unpair."
+            "value" : "Tap a computer to switch to it. Swipe to edit or unpair."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca un ordenador para cambiar a él. Desliza para desvincularlo."
+            "value" : "Toca un ordenador para cambiar a él. Desliza para editar o desvincular."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touchez un ordinateur pour basculer dessus. Balayez pour le dissocier."
+            "value" : "Touchez un ordinateur pour basculer dessus. Balayez pour modifier ou dissocier."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tocca un computer per passare a quello. Scorri per annullare l'abbinamento."
+            "value" : "Tocca un computer per passare a quello. Scorri per modificare o annullare l’abbinamento."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コンピュータをタップすると切り替わります。スワイプでペアリングを解除できます。"
+            "value" : "コンピュータをタップすると切り替わります。スワイプすると編集またはペアリング解除ができます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "컴퓨터를 탭하면 전환됩니다. 쓸어서 페어링을 해제하세요."
+            "value" : "컴퓨터를 탭하면 전환됩니다. 쓸어서 편집하거나 페어링을 해제할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toque em um computador para mudar para ele. Deslize para desparear."
+            "value" : "Toque em um computador para mudar para ele. Deslize para editar ou desparear."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нажмите на компьютер, чтобы переключиться на него. Смахните, чтобы разорвать сопряжение."
+            "value" : "Нажмите на компьютер, чтобы переключиться на него. Смахните, чтобы изменить имя или разорвать сопряжение."
           }
         },
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點一下電腦即可切換。掃動可取消配對。"
+            "value" : "點一下電腦即可切換。掃動可編輯或取消配對。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "轻点一台电脑即可切换到它。滑动可取消配对。"
+            "value" : "轻点一台电脑即可切换到它。滑动可编辑或取消配对。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點一下電腦即可切換。滑動可取消配對。"
+            "value" : "點一下電腦即可切換。滑動可編輯或取消配對。"
           }
         }
       }

@@ -1,17 +1,27 @@
 import NetworkingKit
 import SwiftUI
+import UIKit
 
 /// Settings → Computer: pairing, and the manual address the Simulator uses.
 struct ConnectionSettingsPage: View {
     @Bindable var viewModel: SettingsViewModel
-    let connection: ServerConnection?
     @Binding var pairingRevision: Int
+    @State private var pairing: PairingViewModel?
+    @State private var editing: DeviceNameTarget?
+
+    init(viewModel: SettingsViewModel, connection: ServerConnection?, pairingRevision: Binding<Int>) {
+        self.viewModel = viewModel
+        _pairingRevision = pairingRevision
+        _pairing = State(initialValue: connection.map {
+            PairingViewModel(connection: $0, deviceName: UIDevice.current.name)
+        })
+    }
 
     /// Reads `pairingRevision` so that pairing or unpairing re-evaluates it. The Simulator's only: a device reaches
     /// the computer by pairing — the QR code carries its addresses and port — and a typed address could only fail.
     private var showsManualAddress: Bool {
         #if targetEnvironment(simulator)
-            pairingRevision >= 0 && connection?.isPaired != true
+            pairing?.isPaired != true
         #else
             false
         #endif
@@ -19,8 +29,14 @@ struct ConnectionSettingsPage: View {
 
     var body: some View {
         Form {
-            if let connection {
-                PairingSection(connection: connection) {
+            if let pairing {
+                PairingSection(viewModel: pairing, onEdit: { computer in
+                    editing = DeviceNameTarget(
+                        fingerprint: computer.fingerprint,
+                        computerName: computer.name,
+                        deviceName: pairing.deviceNames[computer.fingerprint] ?? ""
+                    )
+                }) {
                     // A different server from here on: reload what it holds.
                     pairingRevision += 1
                     Task { await viewModel.loadSettings() }
@@ -51,6 +67,13 @@ struct ConnectionSettingsPage: View {
 
             SettingsErrorSection(message: viewModel.errorMessage)
         }
+        .navigationDestination(item: $editing) { target in
+            if let pairing {
+                DeviceNameEditor(name: target.deviceName, computer: target.computerName) { name in
+                    try await pairing.renameDevice(on: target.fingerprint, to: name)
+                }
+            }
+        }
     }
 }
 
@@ -61,6 +84,81 @@ struct SettingsErrorSection: View {
         if let message {
             Section {
                 Text(message).foregroundStyle(.red)
+            }
+        }
+    }
+}
+
+private struct DeviceNameTarget: Hashable {
+    let fingerprint: String
+    let computerName: String
+    let deviceName: String
+}
+
+private struct DeviceNameEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var nameFocused: Bool
+    @State private var draft: String
+    @State private var isSaving = false
+    @State private var saveFailed = false
+    let name: String
+    let computer: String
+    let save: (String) async throws -> Void
+
+    init(name: String, computer: String, save: @escaping (String) async throws -> Void) {
+        self.name = name
+        self.computer = computer
+        self.save = save
+        _draft = State(initialValue: name)
+    }
+
+    private var trimmedName: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSave: Bool {
+        !isSaving && !trimmedName.isEmpty && trimmedName != name && trimmedName.utf16.count <= 64
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("ios:settings.pairing.deviceName", text: $draft)
+                    .focused($nameFocused)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .onSubmit { submit() }
+                    .disabled(isSaving)
+            } header: {
+                Text(verbatim: computer)
+            }
+            if saveFailed {
+                Section {
+                    Text("ios:settings.pairing.renameDeviceFailed").foregroundStyle(.red)
+                }
+            }
+        }
+        .navigationTitle(Text("ios:settings.pairing.renameDevice"))
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(isSaving)
+        .interactiveDismissDisabled(isSaving)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("common:action.save") { submit() }.disabled(!canSave)
+            }
+        }
+        .task { nameFocused = true }
+    }
+
+    private func submit() {
+        guard canSave else { return }
+        let submitted = trimmedName
+        isSaving = true
+        saveFailed = false
+        Task {
+            defer { isSaving = false }
+            do {
+                try await save(submitted)
+                dismiss()
+            } catch {
+                saveFailed = true
             }
         }
     }

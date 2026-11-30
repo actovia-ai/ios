@@ -7,11 +7,9 @@ import UIKit
 /// the computer shows a QR code (Settings → Devices → Pair a device) carrying a
 /// one-time code and the fingerprint of the certificate to trust. A device can be
 /// paired with several computers (a home Mac mini with the release, a laptop with a
-/// development build): each is a row, a tap makes it the current one, a swipe unpairs it.
+/// development build): each is a row, a tap makes it the current one, a swipe reveals its actions.
 struct PairingSection: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var viewModel: PairingViewModel
-    @State private var renaming: PairedComputer?
     @State private var isScanning = false
     /// A link the scanner found; acted on once its screen has been popped, so
     /// the result alert isn't presented into a transition and lost.
@@ -21,19 +19,21 @@ struct PairingSection: View {
     @State private var confirmUnpair: PairedComputer?
     /// Paired already, and showing the steps to pair one more.
     @State private var addingComputer = false
-    private let style: Style
-    private let onChange: () -> Void
+    let viewModel: PairingViewModel
+    let style: Style
+    let onEdit: ((PairedComputer) -> Void)?
+    let onChange: () -> Void
 
-    /// `settings`: list rows under a "Computer" header (Settings → Connection). `welcome`: the first screen's call to
-    /// action — full-width buttons, Scan prominent, on no row background.
+    /// Settings shows a computer list. Welcome makes scanning the first pairing code the primary action.
     enum Style { case settings, welcome }
 
-    /// `onChange` fires after pairing or unpairing — the server the rest of
-    /// Settings talks to has just changed.
-    init(connection: ServerConnection, style: Style = .settings, onChange: @escaping () -> Void) {
-        _viewModel = State(
-            initialValue: PairingViewModel(connection: connection, deviceName: UIDevice.current.name))
+    init(
+        viewModel: PairingViewModel, style: Style = .settings,
+        onEdit: ((PairedComputer) -> Void)? = nil, onChange: @escaping () -> Void
+    ) {
+        self.viewModel = viewModel
         self.style = style
+        self.onEdit = onEdit
         self.onChange = onChange
     }
 
@@ -43,9 +43,6 @@ struct PairingSection: View {
         Section {
             ForEach(viewModel.computers) { computer in
                 computerRow(computer)
-                if style == .settings {
-                    deviceNameRow(computer)
-                }
             }
             if viewModel.isWorking {
                 HStack(spacing: 12) {
@@ -88,11 +85,6 @@ struct PairingSection: View {
             while !Task.isCancelled {
                 await viewModel.check()
                 try? await Task.sleep(for: .seconds(5))
-            }
-        }
-        .sheet(item: $renaming) { computer in
-            DeviceNameEditor(name: viewModel.deviceNames[computer.fingerprint] ?? "", computer: computer.name) { name in
-                try await viewModel.renameDevice(on: computer.fingerprint, to: name)
             }
         }
         .alert(
@@ -149,7 +141,7 @@ struct PairingSection: View {
     }
 
     /// A paired computer: its name and the address tried first, a check on the current one. A tap switches to it,
-    /// a swipe unpairs it.
+    /// a swipe reveals its actions.
     private func computerRow(_ computer: PairedComputer) -> some View {
         Button {
             Task { if await viewModel.switchTo(computer.fingerprint) { onChange() } }
@@ -179,31 +171,23 @@ struct PairingSection: View {
         }
         .disabled(viewModel.isWorking)
         .accessibilityAddTraits(computer.isActive ? .isSelected : [])
-        .swipeActions {
-            Button("ios:settings.pairing.unpair", role: .destructive) { confirmUnpair = computer }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) {
+                confirmUnpair = computer
+            } label: {
+                Label("ios:settings.pairing.unpair", systemImage: "trash")
+            }
+            if let onEdit {
+                Button {
+                    onEdit(computer)
+                } label: {
+                    Label("common:action.edit", systemImage: "pencil")
+                }
+                .tint(.blue)
+            }
         }
         .contextMenu {
             Button("ios:settings.pairing.unpair", role: .destructive) { confirmUnpair = computer }
-        }
-    }
-
-    private func deviceNameRow(_ computer: PairedComputer) -> some View {
-        Button {
-            renaming = computer
-        } label: {
-            LabeledContent {
-                HStack(spacing: 6) {
-                    if let name = viewModel.deviceNames[computer.fingerprint] {
-                        Text(verbatim: name).lineLimit(1)
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .accessibilityHidden(true)
-                }
-                .foregroundStyle(.secondary)
-            } label: {
-                Text("ios:settings.pairing.deviceName").foregroundStyle(.primary)
-            }
         }
     }
 
@@ -270,79 +254,6 @@ struct PairingSection: View {
             if await viewModel.pair(from: text) {
                 addingComputer = false
                 onChange()
-            }
-        }
-    }
-}
-
-private struct DeviceNameEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var nameFocused: Bool
-    @State private var draft: String
-    @State private var isSaving = false
-    @State private var saveFailed = false
-    let name: String
-    let computer: String
-    let save: (String) async throws -> Void
-
-    init(name: String, computer: String, save: @escaping (String) async throws -> Void) {
-        self.name = name
-        self.computer = computer
-        self.save = save
-        _draft = State(initialValue: name)
-    }
-
-    private var trimmedName: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSave: Bool {
-        !isSaving && !trimmedName.isEmpty && trimmedName != name && trimmedName.utf16.count <= 64
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("ios:settings.pairing.deviceName", text: $draft)
-                        .focused($nameFocused)
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .onSubmit { submit() }
-                        .disabled(isSaving)
-                } header: {
-                    Text(verbatim: computer)
-                }
-                if saveFailed {
-                    Section {
-                        Text("ios:settings.pairing.renameDeviceFailed").foregroundStyle(.red)
-                    }
-                }
-            }
-            .navigationTitle(Text("ios:settings.pairing.renameDevice"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("common:action.cancel") { dismiss() }.disabled(isSaving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("common:action.save") { submit() }.disabled(!canSave)
-                }
-            }
-            .task { nameFocused = true }
-        }
-        .interactiveDismissDisabled(isSaving)
-    }
-
-    private func submit() {
-        guard canSave else { return }
-        let submitted = trimmedName
-        isSaving = true
-        saveFailed = false
-        Task {
-            defer { isSaving = false }
-            do {
-                try await save(submitted)
-                dismiss()
-            } catch {
-                saveFailed = true
             }
         }
     }

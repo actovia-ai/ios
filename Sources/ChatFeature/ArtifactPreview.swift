@@ -304,7 +304,7 @@ enum ArtifactPreviewRules {
 // MARK: - The web view
 
 /// How the artifact stands: a card in the chat, as on the desktop, or a page of its own, full screen.
-enum ArtifactLayout: Equatable {
+enum ArtifactLayout: String {
     /// In the chat: the page does not scroll — the chat does, through it — and is as tall as the card makes it.
     case card
     /// Full screen: the outermost card loses its frame, and the page scrolls.
@@ -492,9 +492,8 @@ struct ArtifactWebView: UIViewRepresentable {
             guard layout != self.layout else { return }
             self.layout = layout
             guard isReady else { return }
-            let name = layout == .page ? "page" : "card"
             webView?.callAsyncJavaScript(
-                "window.postMessage({ type: 'layout', layout }, '*');", arguments: ["layout": name], in: nil,
+                "window.postMessage({ type: 'layout', layout }, '*');", arguments: ["layout": layout.rawValue], in: nil,
                 in: Self.world, completionHandler: nil)
         }
 
@@ -514,7 +513,7 @@ struct ArtifactWebView: UIViewRepresentable {
             }
             webView?.callAsyncJavaScript(
                 script, arguments: ["theme": theme, "code": code, "artifactId": artifactId,
-                    "layout": layout == .page ? "page" : "card"], in: nil,
+                    "layout": layout.rawValue], in: nil,
                 in: Self.world, completionHandler: nil)
         }
 
