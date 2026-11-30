@@ -48,18 +48,19 @@ struct DeepResearchJobCard: View {
 
     var body: some View {
         let entry = store.entry(id)
-        let state = entry.state
-        DeepResearchFrame(subject: subject, status: DeepResearchStatus(state), detail: detail(state)) {
-            content(state)
+        SettledTranscriptContent(value: entry.state) { state in
+            DeepResearchFrame(subject: subject, status: DeepResearchStatus(state), detail: detail(state)) {
+                content(state)
+            }
+            .sheet(isPresented: $showsReport) {
+                if case .done(let report) = state {
+                    DeepResearchReportView(report: report)
+                }
+            }
         }
         .task(id: PollKey(id: id, attempt: entry.attempt, isActive: scenePhase != .background)) {
             guard scenePhase != .background else { return }
             await store.follow(id)
-        }
-        .sheet(isPresented: $showsReport) {
-            if case .done(let report) = state {
-                DeepResearchReportView(report: report)
-            }
         }
     }
 

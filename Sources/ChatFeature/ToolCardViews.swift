@@ -1,6 +1,67 @@
 import MarkdownKit
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var transcriptScrollActivity: TranscriptScrollActivity?
+}
+
+@MainActor
+@Observable
+final class TranscriptScrollActivity {
+    private(set) var isScrolling = false
+
+    func update(_ phase: ScrollPhase) {
+        let scrolling = phase != .idle
+        if isScrolling != scrolling { isScrolling = scrolling }
+    }
+}
+
+/// Starts a heavyweight inline preview once it is visible and the transcript has stopped moving.
+/// The caller reserves the same space for both branches.
+struct DeferredTranscriptPreview<Content: View, Placeholder: View>: View {
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let placeholder: () -> Placeholder
+    @Environment(\.transcriptScrollActivity) private var scrollActivity
+    private var isScrolling: Bool { scrollActivity?.isScrolling == true }
+    @State private var isVisible = false
+    @State private var hasStarted = false
+
+    var body: some View {
+        Group {
+            if hasStarted { content() } else { placeholder() }
+        }
+        .onScrollVisibilityChange(threshold: 0.01) { visible in
+            isVisible = visible
+            startIfReady()
+        }
+        .onChange(of: isScrolling) { startIfReady() }
+    }
+
+    private func startIfReady() {
+        if !hasStarted, isVisible, !isScrolling { hasStarted = true }
+    }
+}
+
+/// Holds the last presented value while scrolling, then presents the newest data when the viewport settles.
+struct SettledTranscriptContent<Value: Equatable, Content: View>: View {
+    let value: Value
+    @ViewBuilder let content: (Value) -> Content
+    @Environment(\.transcriptScrollActivity) private var scrollActivity
+    @State private var settledValue: Value?
+
+    private var isScrolling: Bool { scrollActivity?.isScrolling == true }
+
+    var body: some View {
+        content(isScrolling ? settledValue ?? value : value)
+            .onChange(of: value, initial: true) {
+                if !isScrolling || settledValue == nil { settledValue = value }
+            }
+            .onChange(of: isScrolling) {
+                if !isScrolling { settledValue = value }
+            }
+    }
+}
+
 struct ToolCardView: View {
     let card: ToolCard
     @Environment(\.renderDiagnostics) private var diagnostics

@@ -233,6 +233,28 @@ struct ArtifactPreviewTests {
         #expect(inline([.rendered, .resized(312.2)]).height == 313)
     }
 
+    @Test("the card applies only the latest measured height once scrolling stops")
+    func deferredHeight() {
+        var state = inline([.rendered, .resized(240)])
+        state.apply(.resized(500), deferLayout: true)
+        state.apply(.resized(180), deferLayout: true)
+        #expect(state.height == 240)
+        #expect(!state.overflows)
+        state.settleLayout()
+        #expect(state.height == 180)
+    }
+
+    @Test("a fallback leaves the card in place during scroll and keeps its first failure")
+    func deferredFallback() {
+        var state = inline([])
+        state.apply(.pageFailed(status: 404), deferLayout: true)
+        state.apply(.renderFailed(nil), deferLayout: true)
+        #expect(!state.isFallback)
+        #expect(state.height == ArtifactInlineState.placeholderHeight)
+        state.settleLayout()
+        #expect(state.phase == .fallback(.outdatedComputer))
+    }
+
     @Test("the height stays within the limits; past the top it fades")
     func clampsHeight() {
         let tall = inline([.rendered, .resized(900)])
@@ -283,48 +305,30 @@ struct ArtifactPreviewTests {
         #expect(slots.holders == [ids[1], ids[2]])
     }
 
-    @Test("near the screen loads, far lets go, and between keeps what it has")
+    @Test("only a card intersecting the viewport is visible")
     func proximity() {
         let visible = CGRect(x: 0, y: 1000, width: 400, height: 800)
         func at(_ y: CGFloat) -> ArtifactProximity {
             ArtifactProximity.of(card: CGRect(x: 0, y: y, width: 400, height: 300), visible: visible)
         }
-        #expect(at(1200) == .near)
-        #expect(at(1700) == .near)
-        #expect(at(2100) == .near)  // 300 below
-        #expect(at(2600) == .between)  // 800 below
-        #expect(at(3100) == .far)  // 1300 below
-        #expect(at(300) == .near)  // 400 above
+        #expect(at(1200) == .visible)
+        #expect(at(1700) == .visible)
+        #expect(at(1800) == .nearby)
+        #expect(at(2100) == .nearby)
+        #expect(at(3100) == .far)
+        #expect(at(700) == .nearby)
         #expect(at(-1000) == .far)
-        #expect(ArtifactProximity.of(card: .zero, visible: nil) == .near)
+        #expect(ArtifactProximity.of(card: .zero, visible: nil) == .visible)
     }
 
-    @Test("a card back on screen asks for its place again unless it was last far")
-    func slotOnAppear() {
-        #expect(ArtifactProximity.near.slotChange == .want)
-        #expect(ArtifactProximity.far.slotChange == .drop)
-        #expect(ArtifactProximity.between.slotChange == nil)
-        #expect(ArtifactProximity.slotChangeOnAppear(last: nil) == .want)
-        #expect(ArtifactProximity.slotChangeOnAppear(last: .near) == .want)
-        #expect(ArtifactProximity.slotChangeOnAppear(last: .between) == .want)
-        #expect(ArtifactProximity.slotChangeOnAppear(last: .far) == nil)
-
-        // Near, then gone (scrolled just off the lazy list), then back with the same geometry: no proximity change
-        // fires, and the card still gets its web view back.
-        var slots = ArtifactLiveSlots()
-        let card = UUID()
-        func apply(_ change: ArtifactSlotChange?) {
-            switch change {
-            case .want: slots.want(card)
-            case .drop: slots.drop(card)
-            case nil: break
-            }
-        }
-        apply(ArtifactProximity.near.slotChange)
-        slots.drop(card)  // onDisappear
-        #expect(!slots.holds(card))
-        apply(ArtifactProximity.slotChangeOnAppear(last: .near))
-        #expect(slots.holds(card))
+    @Test("rendering starts when visible and idle; a nearby live card survives the gesture")
+    func slotTransitions() {
+        #expect(ArtifactProximity.visible.slotChange(isScrolling: false, isLive: false) == .want)
+        #expect(ArtifactProximity.visible.slotChange(isScrolling: true, isLive: false) == .drop)
+        #expect(ArtifactProximity.nearby.slotChange(isScrolling: true, isLive: false) == .drop)
+        #expect(ArtifactProximity.nearby.slotChange(isScrolling: true, isLive: true) == nil)
+        #expect(ArtifactProximity.nearby.slotChange(isScrolling: false, isLive: true) == .drop)
+        #expect(ArtifactProximity.far.slotChange(isScrolling: true, isLive: true) == .drop)
     }
 
     @Test("create_artifact's result reads its id, chat, title and code; one without an id is not an artifact")

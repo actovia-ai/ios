@@ -202,7 +202,12 @@ struct AppShell: View {
                 selectAfterClosingSidebar { select(id: id, title: title) }
             },
             onNewChat: { selectAfterClosingSidebar { startNewChat() } },
-            onOpenSettings: { selectAfterClosingSidebar { settings = .root } },
+            onOpenSettings: {
+                // Settings is a sheet over the current detail, so it can open during the drawer close.
+                guard sidebarSelection == nil else { return }
+                setSidebar(open: false)
+                settings = .root
+            },
             onDeleteChat: { id in
                 // The deleted chat was the one on screen: leave it for a fresh one, drawer stays open.
                 if id == activeChat.id { activeChat = .new() }

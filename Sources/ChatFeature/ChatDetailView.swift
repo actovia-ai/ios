@@ -47,6 +47,7 @@ public struct ChatDetailView: View, Equatable {
     /// Older pages load during a finger scroll or its deceleration. A status-bar jump is an animation: loading pages
     /// while UIKit is jumping to the top repeatedly rebuilds a long transcript and can blank the screen.
     @State private var transcriptScrollPhase: ScrollPhase = .idle
+    @State private var transcriptScrollActivity = TranscriptScrollActivity()
     @State private var isNearTranscriptTop = false
     /// The older pages whose arrival the transcript has already answered: a page put in above is not a new message,
     /// and must not scroll the reader to the end.
@@ -130,6 +131,7 @@ public struct ChatDetailView: View, Equatable {
                 .environment(\.placePhotoLoader, objects.placePhotos)
                 .environment(\.workspaceFileLoader, objects.workspaceFiles)
                 .environment(\.artifactSandbox, objects.artifactSandbox)
+                .environment(\.transcriptScrollActivity, transcriptScrollActivity)
                 .environment(\.readAloud, viewModel.readAloud)
                 .environment(
                     \.markdownAskAbout, MarkdownAskAction { [viewModel] text in viewModel.askAbout(text) }
@@ -152,6 +154,7 @@ public struct ChatDetailView: View, Equatable {
             }
             .onScrollPhaseChange { _, phase in
                 transcriptScrollPhase = phase
+                transcriptScrollActivity.update(phase)
                 if isNearTranscriptTop && loadsOlderHistory(in: phase) { loadOlder(proxy) }
             }
             // What scrolls under the composer fades out, as under the title bar. Set, not left to the default: the

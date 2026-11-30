@@ -93,6 +93,8 @@ struct ArtifactInlineState: Equatable {
     private(set) var phase: ArtifactPreviewPhase = .loading
     private(set) var reportedHeight: CGFloat?
     private(set) var hasRendered = false
+    private var pendingHeight: CGFloat?
+    private var pendingFailure: ArtifactFallbackReason?
 
     /// The card's height for the artifact: as reported once it has rendered, within the limits; the placeholder before.
     var height: CGFloat {
@@ -103,6 +105,8 @@ struct ArtifactInlineState: Equatable {
     /// Taller than the card: the bottom fades out.
     var overflows: Bool { (reportedHeight ?? 0) > Self.maxHeight }
 
+    var hasPendingLayout: Bool { pendingHeight != nil || pendingFailure != nil }
+
     var isFallback: Bool {
         if case .fallback = phase { return true }
         return false
@@ -111,15 +115,37 @@ struct ArtifactInlineState: Equatable {
     /// Full screen reuses the live artifact document; after a fallback it remains available only if it rendered here.
     var offersFullScreen: Bool { !isFallback || hasRendered }
 
-    mutating func apply(_ event: ArtifactPreviewEvent) {
+    mutating func apply(_ event: ArtifactPreviewEvent, deferLayout: Bool = false) {
+        guard pendingFailure == nil else { return }
         switch event {
         case .resized(let height):
             // The sandbox measures its "waiting" line too; only the artifact's own height sizes the card.
             guard phase == .rendered else { return }
-            reportedHeight = height
+            if deferLayout {
+                pendingHeight = height
+            } else {
+                pendingHeight = nil
+                reportedHeight = height
+            }
         default:
-            phase = ArtifactPreviewRules.next(phase, on: event)
-            if phase == .rendered { hasRendered = true }
+            let next = ArtifactPreviewRules.next(phase, on: event)
+            if deferLayout, case .fallback(let reason) = next {
+                pendingFailure = reason
+            } else {
+                phase = next
+                if phase == .rendered { hasRendered = true }
+            }
+        }
+    }
+
+    mutating func settleLayout() {
+        if let pendingHeight {
+            reportedHeight = pendingHeight
+            self.pendingHeight = nil
+        }
+        if let pendingFailure {
+            phase = .fallback(pendingFailure)
+            self.pendingFailure = nil
         }
     }
 
@@ -156,39 +182,24 @@ struct ArtifactLiveSlots: Equatable {
     }
 }
 
-/// Where a card stands from the screen: near loads its web view, far lets it go, and between keeps what it has, so a
-/// card at the edge does not load and unload as the list moves.
+/// A visible card can request a web view once the scroll settles. A nearby live card stays warm through a gesture.
 enum ArtifactProximity: Equatable {
-    case near, between, far
+    case visible, nearby, far
 
-    /// `card` and `visible` (the scroll view's visible bounds) in the same space; no scroll view counts as near.
+    /// The card and the scroll viewport are in the same coordinate space.
     static func of(card: CGRect, visible: CGRect?) -> ArtifactProximity {
-        guard let visible, visible.height > 0 else { return .near }
-        let distance: CGFloat
-        if card.maxY < visible.minY {
-            distance = visible.minY - card.maxY
-        } else if card.minY > visible.maxY {
-            distance = card.minY - visible.maxY
-        } else {
-            distance = 0
-        }
-        if distance <= visible.height * 0.5 { return .near }
-        return distance > visible.height * 1.5 ? .far : .between
+        guard let visible else { return .visible }
+        guard visible.height > 0, card.height > 0 else { return .far }
+        if card.maxY > visible.minY, card.minY < visible.maxY { return .visible }
+        let distance = max(visible.minY - card.maxY, card.minY - visible.maxY)
+        return distance > visible.height * 1.5 ? .far : .nearby
     }
 
-    /// What a card does with its place on landing here.
-    var slotChange: ArtifactSlotChange? {
-        switch self {
-        case .near: .want
-        case .far: .drop
-        case .between: nil
-        }
-    }
-
-    /// A card that disappeared gave its place up, but one back on screen (scrolled just off the lazy list and back)
-    /// may land where it was, and an unchanged proximity reports nothing: it asks again unless it was last far.
-    static func slotChangeOnAppear(last: ArtifactProximity?) -> ArtifactSlotChange? {
-        last == .far ? nil : .want
+    func slotChange(isScrolling: Bool, isLive: Bool) -> ArtifactSlotChange? {
+        if self == .visible, !isScrolling { return .want }
+        if self != .far, isScrolling, isLive { return nil }
+        // A waiting card must give up its request too, or a freed slot could wake it up offscreen.
+        return .drop
     }
 }
 
@@ -202,8 +213,15 @@ final class ArtifactLiveBudget {
     static let shared = ArtifactLiveBudget()
     private(set) var slots = ArtifactLiveSlots()
 
-    func want(_ id: UUID) { slots.want(id) }
-    func drop(_ id: UUID) { slots.drop(id) }
+    func want(_ id: UUID) {
+        guard !slots.holds(id), !slots.waiting.contains(id) else { return }
+        slots.want(id)
+    }
+
+    func drop(_ id: UUID) {
+        guard slots.holds(id) || slots.waiting.contains(id) else { return }
+        slots.drop(id)
+    }
 }
 
 /// The artifact in the card: its web view while near the screen, otherwise the room it takes; the loading state until
@@ -215,13 +233,17 @@ private struct ArtifactInlineView: View {
     let isFullscreen: Bool
     @Environment(\.artifactSandbox) private var source
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.transcriptScrollActivity) private var scrollActivity
+    private var isScrolling: Bool { scrollActivity?.isScrolling == true }
     @State private var budget = ArtifactLiveBudget.shared
     @State private var slot = UUID()
     @State private var lastProximity: ArtifactProximity?
     @State private var code: String?
+    @State private var mayRender = false
 
     private var isLive: Bool { budget.slots.holds(slot) }
+    private var shouldLoad: Bool { isLive && !isFullscreen && (!isScrolling || mayRender) }
+    private var shouldDeferLayout: Bool { isScrolling || lastProximity != .visible }
 
     var body: some View {
         Group {
@@ -237,38 +259,45 @@ private struct ArtifactInlineView: View {
             ArtifactProximity.of(card: proxy.frame(in: .local), visible: proxy.bounds(of: .scrollView))
         } action: { proximity in
             lastProximity = proximity
-            apply(proximity.slotChange)
+            updateLiveSlot()
         }
-        .onAppear { apply(ArtifactProximity.slotChangeOnAppear(last: lastProximity)) }
+        .onAppear { updateLiveSlot() }
+        .onChange(of: isScrolling) { updateLiveSlot() }
+        .onChange(of: state.isFallback) { updateLiveSlot() }
         .onDisappear {
             budget.drop(slot)
+            mayRender = false
             if !isFullscreen { session.release() }
         }
         .onChange(of: isLive) { _, live in
             if live {
                 if !session.hasWebView { state.reload() }
-            } else if !isFullscreen {
-                session.release()
+            } else {
+                mayRender = false
+                if !isFullscreen { session.release() }
             }
         }
         .onChange(of: isFullscreen) { _, fullscreen in
             if !fullscreen && !isLive { session.release() }
         }
-        .task(id: isLive) { await watch() }
+        .task(id: shouldLoad) { await watch() }
     }
 
     private var artifactView: some View {
         ZStack {
-            if isLive, let source, let code, !code.isEmpty {
+            if isLive, mayRender, let source, let code, !code.isEmpty {
                 ArtifactWebView(
                     session: session, source: source, code: code, artifactId: ArtifactCardRules.title(artifact),
                     colorScheme: colorScheme, layout: .card
                 ) { event in
-                    state.apply(event)
+                    state.apply(event, deferLayout: shouldDeferLayout)
                 }
                 .opacity(state.phase == .rendered ? 1 : 0)
             }
-            if state.phase != .rendered {
+            if !mayRender || state.phase != .rendered {
+                Rectangle().fill(.fill.quaternary)
+            }
+            if shouldLoad, state.phase != .rendered {
                 ProgressView()
                     .controlSize(.small)
                     .accessibilityLabel(Text("ios:chat.artifact.preview.loading"))
@@ -290,7 +319,6 @@ private struct ArtifactInlineView: View {
             }
         }
         .clipShape(CardStyle.innerShape)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: state.height)
         .animation(.easeOut(duration: 0.2), value: state.phase)
     }
 
@@ -319,8 +347,13 @@ private struct ArtifactInlineView: View {
             comment: "Title shown instead of an artifact preview that cannot be shown on the phone.")
     }
 
-    private func apply(_ change: ArtifactSlotChange?) {
-        switch change {
+    private func updateLiveSlot() {
+        if !shouldDeferLayout, state.hasPendingLayout { state.settleLayout() }
+        guard !state.isFallback, let lastProximity else {
+            budget.drop(slot)
+            return
+        }
+        switch lastProximity.slotChange(isScrolling: isScrolling, isLive: isLive) {
         case .want: budget.want(slot)
         case .drop: budget.drop(slot)
         case nil: break
@@ -329,14 +362,19 @@ private struct ArtifactInlineView: View {
 
     /// While live: the code (fetched when the row came without it), then the time the page has to render it.
     private func watch() async {
-        guard isLive, !state.isFallback else { return }
-        if code == nil { code = await ArtifactCardRules.code(of: artifact, from: source) }
+        guard shouldLoad, !state.isFallback else { return }
+        if code == nil {
+            let loaded = await ArtifactCardRules.code(of: artifact, from: source)
+            guard !Task.isCancelled else { return }
+            code = loaded
+        }
         guard source != nil, let code, !code.isEmpty else {
-            state.apply(.unavailable)
+            state.apply(.unavailable, deferLayout: shouldDeferLayout)
             return
         }
+        mayRender = true
         try? await Task.sleep(for: ArtifactPreviewRules.timeout)
-        if !Task.isCancelled { state.apply(.timedOut) }
+        if !Task.isCancelled { state.apply(.timedOut, deferLayout: shouldDeferLayout) }
     }
 }
 

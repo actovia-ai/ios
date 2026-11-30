@@ -18,16 +18,22 @@ struct ImageGenerationCard: View {
     @Environment(\.generatedImageLoader) private var loader
 
     var body: some View {
+        SettledTranscriptContent(value: model) { presented in
+            card(presented)
+        }
+    }
+
+    private func card(_ model: ImageGenerationCardModel) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if model.frames.count > 1 {
                 LazyVGrid(
                     columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
                     spacing: 8
                 ) {
-                    frames
+                    frames(model)
                 }
             } else {
-                frames.frame(maxWidth: 240)
+                frames(model).frame(maxWidth: 240)
             }
             if case .failed(let message?) = model.status {
                 FileCardError(message: message, horizontalInset: 0)
@@ -41,7 +47,7 @@ struct ImageGenerationCard: View {
         }
     }
 
-    private var frames: some View {
+    private func frames(_ model: ImageGenerationCardModel) -> some View {
         ForEach(model.frames) { frame in
             GeneratedImageFrame(model: model, frame: frame) {
                 viewer = ImageViewerPage(id: frame.id, image: $0)
@@ -334,12 +340,14 @@ enum ImageGenerationText {
 /// on screen; with Reduce Motion it is one still frame (the status line says what is happening).
 struct ImageFormingField: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.transcriptScrollActivity) private var scrollActivity
     /// The field is a surface in the tone: its fill.
     @Environment(\.toneAccent) private var fill
     @State private var isVisible = true
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !isVisible)) {
+        let paused = reduceMotion || !isVisible || scrollActivity?.isScrolling == true
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) {
             context in
             let time =
                 reduceMotion

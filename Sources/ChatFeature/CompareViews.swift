@@ -125,6 +125,7 @@ struct OtherVersionSheet: View {
     let version: OtherVersion
     let useInstead: () -> Void
     @State private var sources: SourcesSheetModel?
+    @State private var scrollActivity = TranscriptScrollActivity()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accentGlyph) private var accentGlyph
     @Environment(\.screenTitle) private var enclosingTitle
@@ -140,7 +141,9 @@ struct OtherVersionSheet: View {
                     answerable: false
                 )
                 .padding()
+                .environment(\.transcriptScrollActivity, scrollActivity)
             }
+            .onScrollPhaseChange { _, phase in scrollActivity.update(phase) }
             .navigationTitle(Text(verbatim: CompareText.otherVersions(1)))
             .navigationBarTitleDisplayMode(.inline)
             .screenTitle(ScreenTitles.join(CompareText.otherVersions(1), enclosingTitle))

@@ -8,4 +8,4 @@
 // It sets the release version and increases the build number. Development commits
 // and CI checks never change either value automatically.
 MARKETING_VERSION = 1.2.0
-CURRENT_PROJECT_VERSION = 456
+CURRENT_PROJECT_VERSION = 458

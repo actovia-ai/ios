@@ -183,10 +183,14 @@ private struct MapItineraryInlineCard: View {
                     Button {
                         focus = MapItineraryFocus(dayIndex: day.index, stopId: nil)
                     } label: {
-                        InlineMap(
-                            model: model, inks: inks, focusDay: model.showsDayPicker ? day.index : nil,
-                            position: $position
-                        )
+                        DeferredTranscriptPreview {
+                            InlineMap(
+                                model: model, inks: inks, focusDay: model.showsDayPicker ? day.index : nil,
+                                position: $position
+                            )
+                        } placeholder: {
+                            Rectangle().fill(.fill.tertiary)
+                        }
                         .frame(height: min(max(mapHeight, 170), 260))
                     }
                     .buttonStyle(.plain)

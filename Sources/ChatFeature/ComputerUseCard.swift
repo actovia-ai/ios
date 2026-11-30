@@ -10,6 +10,7 @@ struct ComputerUseCard: View {
     let model: ComputerUseCardModel
     @State private var viewerStart: ImageViewerPage?
     @State private var finalImage: UIImage?
+    @State private var finalImageFailed = false
     @Environment(\.toolCardsAreLive) private var isLive
     @Environment(\.computerUseFrames) private var frames
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -20,7 +21,8 @@ struct ComputerUseCard: View {
         let shots = store.filmstrip(for: model.callId)?.shots ?? []
         let status = ComputerUseRules.status(model, isLive: isLive)
         let final = finalImage ?? store.cachedFinal(for: model.callId)
-        let layout = ComputerUseRules.shots(model, isLive: isLive, recorded: shots.count, hasFinal: final != nil)
+        let layout = ComputerUseRules.shots(
+            model, isLive: isLive, recorded: shots.count, hasFinal: final != nil || model.finalScreenshot != nil)
         let items = Self.items(shots: shots, final: layout == .live ? nil : final)
         VStack(alignment: .leading, spacing: 0) {
             ComputerUseHeader(target: model.target, status: status)
@@ -40,7 +42,9 @@ struct ComputerUseCard: View {
                     }
                     .font(.subheadline.weight(.medium))
                 }
-                shotsView(layout, items: items)
+                SettledTranscriptContent(value: layout) { layout in
+                    shotsView(layout, items: items)
+                }
                 if ComputerUseRules.isRunning(model, isLive: isLive) {
                     ComputerUseControls(model: model)
                 }
@@ -80,9 +84,20 @@ struct ComputerUseCard: View {
         case .none:
             EmptyView()
         case .live, .single:
-            if let item = items.last {
-                ComputerUseShotButton(item: item, width: nil) { viewerStart = ImageViewerPage(id: items.count - 1) }
-            }
+            RoundedRectangle(cornerRadius: 8)
+                .fill(.fill.tertiary)
+                .frame(height: 220)
+                .overlay {
+                    if let item = items.last {
+                        ComputerUseShotButton(item: item, width: nil) { viewerStart = ImageViewerPage(id: items.count - 1) }
+                    } else if finalImageFailed {
+                        Image(systemName: "photo.badge.exclamationmark")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                }
         case .filmstrip:
             ComputerUseFilmstripView(items: items) { viewerStart = ImageViewerPage(id: $0) }
         }
@@ -135,7 +150,11 @@ struct ComputerUseCard: View {
 
     private func loadFinal() async {
         guard finalImage == nil, let dataURL = model.finalScreenshot else { return }
-        finalImage = await store.finalScreenshot(for: model.callId, dataURL: dataURL)
+        finalImageFailed = false
+        let loaded = await store.finalScreenshot(for: model.callId, dataURL: dataURL)
+        guard !Task.isCancelled else { return }
+        finalImage = loaded
+        finalImageFailed = loaded == nil
     }
 }
 
@@ -215,8 +234,11 @@ struct ComputerUseShotButton: View {
             Image(uiImage: item.image)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(maxWidth: width ?? .infinity, maxHeight: width == nil ? 280 : nil)
-                .frame(width: width)
+                .frame(
+                    maxWidth: width ?? .infinity,
+                    maxHeight: width.map { $0 * 0.625 } ?? .infinity
+                )
+                .frame(width: width, height: width.map { $0 * 0.625 })
                 .background(Color(.tertiarySystemFill))
                 .clipShape(.rect(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(.separator), lineWidth: 0.5))
@@ -253,7 +275,7 @@ struct ComputerUseFilmstripView: View {
                             Text(verbatim: item.caption)
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
-                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1, reservesSpace: true)
                                 .frame(width: frameWidth, alignment: .leading)
                                 .accessibilityHidden(true)
                         }

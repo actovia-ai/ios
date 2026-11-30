@@ -27,22 +27,24 @@ struct StockBlockView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if phase == .failed {
-                unavailable
+                unavailable.frame(minHeight: StockChart.height)
             } else if let url = StockChart.embedURL(
                 symbol: block.symbol, range: block.range ?? .default, dark: isDark,
                 locale: locale.identifier)
             {
-                StockChartWebView(
-                    url: url, onPhase: { if Self.pinnedPhase == nil { phase = $0 } },
-                    openExternally: { openURL($0) })
-                    .frame(height: StockChart.height)
-                    .accessibilityLabel(Text(verbatim: block.symbol))
-                    // Until the chart draws, the web view is transparent: the symbol and a spinner hold its place,
-                    // so the card is not an empty frame for the seconds TradingView takes.
-                    .overlay {
-                        if phase == .loading { loadingPlaceholder.transition(.opacity) }
-                    }
-                    .animation(.easeOut(duration: 0.2), value: phase)
+                DeferredTranscriptPreview {
+                    StockChartWebView(
+                        url: url, onPhase: { if Self.pinnedPhase == nil { phase = $0 } },
+                        openExternally: { openURL($0) })
+                        .accessibilityLabel(Text(verbatim: block.symbol))
+                        .overlay {
+                            if phase == .loading { loadingPlaceholder(isLoading: true).transition(.opacity) }
+                        }
+                        .animation(.easeOut(duration: 0.2), value: phase)
+                } placeholder: {
+                    loadingPlaceholder(isLoading: false)
+                }
+                .frame(height: StockChart.height)
             }
             if let note = block.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
                 Text(verbatim: note)
@@ -88,11 +90,11 @@ struct StockBlockView: View {
         #endif
     }
 
-    private var loadingPlaceholder: some View {
+    private func loadingPlaceholder(isLoading: Bool) -> some View {
         VStack(alignment: .leading) {
             Text(verbatim: block.symbol).font(.headline)
             Spacer()
-            ProgressView().frame(maxWidth: .infinity)
+            if isLoading { ProgressView().frame(maxWidth: .infinity) }
             Spacer()
         }
         .padding(CardStyle.inset)
