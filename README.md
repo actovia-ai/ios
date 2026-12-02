@@ -249,14 +249,13 @@ speakers have not reviewed them.
 The version lives once, in `Configs/Version.xcconfig`, and both the app and the
 widget extension read it (the App Store wants them to match):
 
-- `MARKETING_VERSION` — the App Store release chosen manually. Version `1.1.0` is available
-  on the App Store; ongoing development targets `1.2.0`. Use a minor version for a
-  feature release and a patch version for a fix release, rather than bumping
-  the version for each development commit.
+- `MARKETING_VERSION` — the App Store release chosen manually. Ongoing development
+  targets `1.3.0`. Use a minor version for a feature release and a patch version
+  for a fix release.
 - `CURRENT_PROJECT_VERSION` — a separate, increasing build counter. New
   TestFlight / App Store uploads advance it even within the same release.
 
-Prepare a new distribution with `scripts/set-version.sh 1.2.0`: it sets the
+Prepare a new distribution with `scripts/set-version.sh 1.3.0`: it sets the
 marketing version and increments the existing build counter. An explicit higher
 build number is accepted as a second argument. Commit the resulting xcconfig
 before archiving with the **Actovia** scheme. Run `scripts/set-version.sh --check`
