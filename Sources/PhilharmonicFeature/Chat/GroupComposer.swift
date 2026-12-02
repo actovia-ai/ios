@@ -56,8 +56,7 @@ struct GroupComposer: View {
         .padding(.leading, 16)
         .padding(.trailing, ComposerRowLayout.inset)
         .padding(.vertical, ComposerRowLayout.inset)
-        .background(Color(.systemBackground), in: .rect(cornerRadius: ComposerRowLayout.cornerRadius))
-        .glassEffect(ComposerRowLayout.glass, in: .rect(cornerRadius: ComposerRowLayout.cornerRadius))
+        .composerSurface()
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
         .background {

@@ -4,6 +4,7 @@ import UIKit
 
 /// Settings → Computer: pairing, and the manual address the Simulator uses.
 struct ConnectionSettingsPage: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Bindable var viewModel: SettingsViewModel
     @Binding var pairingRevision: Int
     @State private var pairing: PairingViewModel?
@@ -66,6 +67,14 @@ struct ConnectionSettingsPage: View {
             }
 
             SettingsErrorSection(message: viewModel.errorMessage)
+        }
+        .listSectionSpacing(12)
+        .task(id: scenePhase) {
+            guard let pairing, scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await pairing.check()
+                try? await Task.sleep(for: .seconds(5))
+            }
         }
         .navigationDestination(item: $editing) { target in
             if let pairing {

@@ -180,7 +180,7 @@ public final class PastingTextView: UITextView {
         let label = UILabel()
         label.font = .preferredFont(forTextStyle: .body)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = .placeholderText
+        label.textColor = .secondaryLabel
         label.numberOfLines = 1
         label.isAccessibilityElement = false
         return label

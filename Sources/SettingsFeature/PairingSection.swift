@@ -9,7 +9,6 @@ import UIKit
 /// paired with several computers (a home Mac mini with the release, a laptop with a
 /// development build): each is a row, a tap makes it the current one, a swipe reveals its actions.
 struct PairingSection: View {
-    @Environment(\.scenePhase) private var scenePhase
     @State private var isScanning = false
     /// A link the scanner found; acted on once its screen has been popped, so
     /// the result alert isn't presented into a transition and lost.
@@ -40,10 +39,17 @@ struct PairingSection: View {
     private var asksToPair: Bool { !viewModel.isPaired || addingComputer }
 
     var body: some View {
-        Section {
-            ForEach(viewModel.computers) { computer in
+        ForEach(viewModel.computers) { computer in
+            Section {
                 computerRow(computer)
+            } header: {
+                if style == .settings, computer.id == viewModel.computers.first?.id {
+                    Text("ios:settings.pairing.sectionTitle")
+                }
             }
+        }
+
+        Section {
             if viewModel.isWorking {
                 HStack(spacing: 12) {
                     ProgressView()
@@ -66,7 +72,7 @@ struct PairingSection: View {
                 Button("ios:settings.pairing.pairAnother") { addingComputer = true }
             }
         } header: {
-            if style == .settings {
+            if style == .settings, viewModel.computers.isEmpty {
                 Text("ios:settings.pairing.sectionTitle")
             }
         } footer: {
@@ -79,13 +85,6 @@ struct PairingSection: View {
         }
         .onChange(of: isScanning) { _, showing in
             if !showing { pairWithScannedLink() }
-        }
-        .task(id: scenePhase) {
-            guard style == .settings, scenePhase == .active else { return }
-            while !Task.isCancelled {
-                await viewModel.check()
-                try? await Task.sleep(for: .seconds(5))
-            }
         }
         .alert(
             "ios:settings.pairing.unpairedThereTitle",

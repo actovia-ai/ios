@@ -98,10 +98,6 @@ public struct ComposerRowLayout: Layout {
     /// The pill's corners: half its one-line height (a button and the inset above and below), so one line reads as a
     /// capsule, as the desktop's; more lines, a quote or pictures and it is a rounded box.
     public static let cornerRadius: CGFloat = (buttonSide + 2 * inset) / 2
-    /// The composer's glass: a light wash of the page colour under it, so a draft grown to several lines over a busy
-    /// transcript is not read through the text behind it.
-    public static var glass: Glass { .regular.tint(Color(.systemBackground).opacity(0.5)) }
-
     /// The height of one line of the field's text, at the reader's text size.
     var oneLineHeight: CGFloat
     var spacing: CGFloat = 8
@@ -143,5 +139,32 @@ public struct ComposerRowLayout: Layout {
             trailing: subviews.filter { $0[ComposerRoleKey.self] == .trailing }.map { $0.sizeThatFits(.unspecified) },
             fieldHeight: { width in field?.sizeThatFits(ProposedViewSize(width: width, height: nil)).height ?? 0 },
             spacing: spacing, rowSpacing: rowSpacing, oneLineHeight: oneLineHeight)
+    }
+}
+
+extension View {
+    public func composerSurface() -> some View {
+        modifier(ComposerSurface())
+    }
+}
+
+private struct ComposerSurface: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: ComposerRowLayout.cornerRadius)
+        let dark = colorScheme == .dark
+        let fill = Color(uiColor: dark ? .secondarySystemBackground : .systemBackground)
+        content
+            // An opaque fill keeps the transcript from competing with the draft.
+            .background(fill, in: shape)
+            .glassEffect(.regular.tint(fill.opacity(0.5)), in: shape)
+            .overlay {
+                if dark {
+                    shape.strokeBorder(.white.opacity(contrast == .increased ? 0.62 : 0.36), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+            }
     }
 }
