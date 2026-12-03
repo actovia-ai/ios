@@ -19,11 +19,40 @@ enum TranscriptEnd {
 
     /// `visibleRect` is the whole screen, bars included, in content coordinates; `containerSize` is not (it is the
     /// screen less the bars' insets), so the screen is read from the former.
-    static func isAtEnd(_ geometry: ScrollGeometry) -> Bool {
-        isAtEnd(
-            distance: distance(
-                contentHeight: geometry.contentSize.height, offsetY: geometry.visibleRect.minY,
-                containerHeight: geometry.visibleRect.height, bottomInset: geometry.contentInsets.bottom))
+    static func distance(_ geometry: ScrollGeometry) -> CGFloat {
+        distance(
+            contentHeight: geometry.contentSize.height, offsetY: geometry.visibleRect.minY,
+            containerHeight: geometry.visibleRect.height, bottomInset: geometry.contentInsets.bottom)
+    }
+
+    static func isAtEnd(_ geometry: ScrollGeometry) -> Bool { isAtEnd(distance: distance(geometry)) }
+}
+
+/// The reader's intent is independent of the current viewport: a card can grow and temporarily put
+/// the end off screen even though the reader hasn't scrolled away.
+struct TranscriptFollow {
+    private(set) var followsEnd = true
+    private(set) var isUserScrolling = false
+
+    mutating func resumeFollowing() {
+        followsEnd = true
+        isUserScrolling = false
+    }
+
+    /// Returns true when a user scroll finishes at the end and the position can follow that edge again.
+    mutating func update(phase: ScrollPhase, distance: CGFloat) -> Bool {
+        switch phase {
+        case .interacting, .decelerating:
+            followsEnd = false
+            isUserScrolling = true
+        case .idle where isUserScrolling:
+            isUserScrolling = false
+            followsEnd = distance <= 2
+            return followsEnd
+        default:
+            break
+        }
+        return false
     }
 }
 

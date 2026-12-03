@@ -43,19 +43,6 @@ struct SplitRunLiveErrorTests {
     }
 }
 
-@Suite("Fix round: scroll key")
-struct ScrollKeyThinkingTests {
-    @Test("a thinking step that grows moves the key, so the transcript follows it")
-    func thinkingGrowth() {
-        func key(_ thinking: String) -> TranscriptRules.ScrollKey {
-            let turn = AssistantTurn(runId: "r", steps: [.thinking(.init(text: thinking))])
-            return TranscriptRules.scrollKey(segments: [.assistantTurn(turn)], showsTypingIndicator: false, liveError: nil)
-        }
-        #expect(key("Weighing") != key("Weighing the options"))
-        #expect(key("Weighing") == key("Weighing"))
-    }
-}
-
 @Suite("Fix round: tool presentation")
 struct ToolPresentationFixRoundTests {
     @Test("an exit code outside Int's range, or not whole, is dropped rather than trapping")

@@ -2,8 +2,10 @@ import Foundation
 import Models
 import NetworkingKit
 import Observation
+import SwiftUI
 import Synchronization
 import Testing
+import UIKit
 
 @testable import ChatFeature
 
@@ -189,6 +191,59 @@ struct ChatDetailViewModelTests {
         #expect(vm.messages.allSatisfy { $0.raw.keys.contains("chatId") == false && $0.timestampMs != nil })
         #expect(vm.hasLoadedHistory)
         #expect(vm.errorMessage == nil)
+    }
+
+    @Test("a history page opens at its newest reply after rendering inline UI")
+    func richHistoryOpensAtBottom() async throws {
+        let recorder = RequestRecorder()
+        let rows = (0..<28).flatMap { index -> [[String: Any]] in
+            let reply = index == 27
+                ? "```actovia-ui\n<UI version=\"3\"><Card title=\"Newest reply\"><Heading text=\"Calculator\" />"
+                    + "<Slider label=\"Amount\" bind=\"amount\" min=\"0\" max=\"100\" step=\"1\" default=\"20\" />"
+                    + "<Metric label=\"Total\" value=\"amount * 4\" /></Card></UI>\n```"
+                : "Reply \(index) " + String(repeating: "this is an older conversation. ", count: 12)
+            return [
+                ["id": "u\(index)", "chatId": "c1", "role": "user", "content": "Question \(index)",
+                    "createdAt": "2026-09-18T12:00:00.000Z"],
+                ["id": "a\(index)", "chatId": "c1", "role": "assistant", "content": [["type": "text", "text": reply]],
+                    "stopReason": "stop", "createdAt": "2026-09-18T12:00:05.000Z"],
+            ]
+        }
+        let history = String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self)
+        serve(history: history, recorder: recorder)
+        let harness = Harness()
+        let host = UIHostingController(rootView: ChatDetailView(
+            chatId: "c1", apiClient: harness.apiClient, streamManager: harness.manager, serverConfig: harness.config))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 760))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        func descendant<T: UIView>(in view: UIView, matching predicate: (T) -> Bool) -> T? {
+            if let candidate = view as? T, predicate(candidate) { return candidate }
+            for subview in view.subviews {
+                if let match = descendant(in: subview, matching: predicate) { return match }
+            }
+            return nil
+        }
+
+        var details = ""
+        do {
+            try await waitUntil("rich history at the bottom", timeout: .seconds(4)) {
+                window.layoutIfNeeded()
+                guard let scroll = descendant(in: host.view, matching: { (scroll: UIScrollView) in scroll.alwaysBounceVertical }),
+                    scroll.contentSize.height > 2_000 else { return false }
+                let distance = scroll.contentSize.height + scroll.adjustedContentInset.bottom
+                    - scroll.contentOffset.y - scroll.bounds.height
+                let slider = descendant(in: scroll, matching: { (_: UISlider) in true })
+                details = "height=\(scroll.contentSize.height) distance=\(distance) slider=\(String(describing: slider?.accessibilityLabel))"
+                return abs(distance) <= 3 && slider?.accessibilityLabel == "Amount"
+            }
+        } catch {
+            Issue.record("\(details)")
+            throw error
+        }
+        #expect(recorder.lines.contains("GET /api/v1/chat/c1/page"))
     }
 
     @Test("a chat with no server record yet loads as an empty transcript, not an error")

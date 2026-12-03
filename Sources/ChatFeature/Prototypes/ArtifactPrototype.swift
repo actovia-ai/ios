@@ -11,8 +11,7 @@ import SwiftUI
 /// sample full screen at launch.
 struct ProtoArtifactSection: View {
     @State private var opened: ArtifactResult?
-    @State private var previewState = ArtifactInlineState()
-    @State private var previewSession = ArtifactWebViewSession()
+    @State private var previewCache = ArtifactPreviewCache()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
@@ -29,8 +28,17 @@ struct ProtoArtifactSection: View {
         }
         .environment(\.artifactSandbox, ProtoArtifactFixtures.source)
         .fullScreenCover(item: $opened) { artifact in
-            ArtifactPreviewScreen(artifact: artifact, state: $previewState, session: previewSession)
+            let preview = previewCache.preview(for: artifact)
+            ArtifactPreviewScreen(artifact: artifact, preview: preview)
                 .environment(\.artifactSandbox, ProtoArtifactFixtures.source)
+                .onAppear {
+                    preview.isPresentedFullScreen = true
+                    previewCache.update(preview, isVisible: true, canStart: true)
+                }
+                .onDisappear {
+                    preview.isPresentedFullScreen = false
+                    previewCache.update(preview, isVisible: false, canStart: false)
+                }
         }
         .task {
             switch ProtoArtifactFixtures.openAtLaunch {

@@ -1,7 +1,10 @@
 import Foundation
 import Models
 import NetworkingKit
+import SwiftUI
 import Testing
+import UIKit
+import WebKit
 
 @testable import ChatFeature
 
@@ -288,47 +291,108 @@ struct ArtifactPreviewTests {
         #expect(inline([.rendered, .renderFailed("x")]).offersFullScreen)
     }
 
-    @Test("only a few web views live at once; a freed place goes to the first card waiting")
-    func liveSlots() {
-        var slots = ArtifactLiveSlots(limit: 2)
-        let ids = (0..<4).map { _ in UUID() }
-        ids.forEach { slots.want($0) }
-        #expect(slots.holders == [ids[0], ids[1]])
-        #expect(slots.waiting == [ids[2], ids[3]])
-        slots.want(ids[0])
-        #expect(slots.holders.count == 2)
-        slots.drop(ids[0])
-        #expect(slots.holders == [ids[1], ids[2]])
-        slots.drop(ids[3])
-        #expect(slots.waiting.isEmpty)
-        slots.drop(UUID())
-        #expect(slots.holders == [ids[1], ids[2]])
+    @MainActor
+    @Test("an artifact keeps its preview and measured height after it leaves the screen and remounts")
+    func visibleAgain() {
+        let cache = ArtifactPreviewCache()
+        let artifact = ArtifactResult(artifactId: "chart", chatId: "chat", title: "Chart", code: "sample")
+        let preview = cache.preview(for: artifact)
+        cache.update(preview, isVisible: true, canStart: false)
+        #expect(!preview.isResident)
+        cache.update(preview, isVisible: true, canStart: true)
+        preview.defersLayout = false
+        preview.code = artifact.code
+        preview.apply(.rendered)
+        preview.apply(.resized(300))
+        cache.update(preview, isVisible: false, canStart: false)
+
+        let remounted = cache.preview(for: artifact)
+        cache.update(remounted, isVisible: true, canStart: false)
+        #expect(remounted === preview)
+        #expect(remounted.isResident)
+        #expect(remounted.code == artifact.code)
+        #expect(remounted.state.phase == .rendered)
+        #expect(remounted.state.height == 300)
     }
 
-    @Test("only a card intersecting the viewport is visible")
-    func proximity() {
-        let visible = CGRect(x: 0, y: 1000, width: 400, height: 800)
-        func at(_ y: CGFloat) -> ArtifactProximity {
-            ArtifactProximity.of(card: CGRect(x: 0, y: y, width: 400, height: 300), visible: visible)
+    @MainActor
+    @Test("the cache evicts the least recently seen offscreen entry without touching visible entries")
+    func evictsOffscreenOnly() {
+        let cache = ArtifactPreviewCache(limit: 2)
+        let previews = (0..<4).map {
+            cache.preview(for: ArtifactResult(artifactId: "\($0)", chatId: nil, title: "", code: "sample"))
         }
-        #expect(at(1200) == .visible)
-        #expect(at(1700) == .visible)
-        #expect(at(1800) == .nearby)
-        #expect(at(2100) == .nearby)
-        #expect(at(3100) == .far)
-        #expect(at(700) == .nearby)
-        #expect(at(-1000) == .far)
-        #expect(ArtifactProximity.of(card: .zero, visible: nil) == .visible)
+        for preview in previews.prefix(2) { cache.update(preview, isVisible: true, canStart: true) }
+        cache.update(previews[2], isVisible: true, canStart: true)
+        #expect(!previews[2].isResident)
+        // A request expires if the waiting card leaves before a slot becomes available.
+        cache.update(previews[2], isVisible: false, canStart: false)
+        cache.update(previews[0], isVisible: false, canStart: false)
+        cache.update(previews[1], isVisible: false, canStart: false)
+        #expect(!previews[2].isResident)
+        cache.update(previews[3], isVisible: true, canStart: true)
+        #expect(!previews[0].isResident)
+        #expect(previews[1].isResident)
+        #expect(previews[3].isResident)
     }
 
-    @Test("rendering starts when visible and idle; a nearby live card survives the gesture")
-    func slotTransitions() {
-        #expect(ArtifactProximity.visible.slotChange(isScrolling: false, isLive: false) == .want)
-        #expect(ArtifactProximity.visible.slotChange(isScrolling: true, isLive: false) == .drop)
-        #expect(ArtifactProximity.nearby.slotChange(isScrolling: true, isLive: false) == .drop)
-        #expect(ArtifactProximity.nearby.slotChange(isScrolling: true, isLive: true) == nil)
-        #expect(ArtifactProximity.nearby.slotChange(isScrolling: false, isLive: true) == .drop)
-        #expect(ArtifactProximity.far.slotChange(isScrolling: true, isLive: true) == .drop)
+    @MainActor
+    @Test("a mounted artifact keeps its WebKit document when the card disappears and comes back")
+    func reusesRenderedDocument() async throws {
+        let cache = ArtifactPreviewCache()
+        let artifact = ArtifactResult(artifactId: "counter", chatId: "chat", title: "Counter", code: "sample")
+        let html = """
+            <!doctype html><p>Counter fixture</p><script>
+            window.addEventListener('message', (event) => {
+              if (event.data.type === 'render') {
+                window.counter = 0;
+                window.postMessage({type:'artifact-sandbox-rendered'}, '*');
+              }
+            });
+            window.postMessage({type:'artifact-sandbox-ready'}, '*');
+            </script>
+            """
+        let source = ArtifactSandboxSource(
+            file: { _, _ in FetchedFile(data: Data(html.utf8), contentType: "text/html") },
+            code: { _, _ in artifact.code }
+        )
+        func card() -> AnyView {
+            AnyView(ScrollView { ArtifactCard(artifact: artifact) }
+                .environment(\.artifactSandbox, source)
+                .environment(\.artifactPreviewCache, cache))
+        }
+        let host = UIHostingController(rootView: card())
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 760))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        func webView(in view: UIView) -> WKWebView? {
+            if let webView = view as? WKWebView { return webView }
+            return view.subviews.lazy.compactMap(webView(in:)).first
+        }
+        func waitForView(_ condition: () -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(6))
+            repeat {
+                window.layoutIfNeeded()
+                if condition() { return }
+                try #require(ContinuousClock.now < deadline)
+                try await Task.sleep(for: .milliseconds(20))
+            } while true
+        }
+
+        let preview = cache.preview(for: artifact)
+        try await waitForView { preview.state.phase == .rendered }
+        let original = try #require(webView(in: host.view))
+        _ = try await original.evaluateJavaScript("window.counter = 7")
+        host.rootView = AnyView(Color.clear)
+        try await waitForView { webView(in: host.view) == nil }
+        host.rootView = card()
+        try await waitForView { webView(in: host.view) != nil }
+        let remounted = try #require(webView(in: host.view))
+        #expect(remounted === original)
+        let counter = try await remounted.evaluateJavaScript("window.counter") as? Int
+        #expect(counter == 7)
     }
 
     @Test("create_artifact's result reads its id, chat, title and code; one without an id is not an artifact")

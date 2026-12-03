@@ -15,19 +15,6 @@ public struct LiveRunError: Equatable, Sendable {
 
 /// What the transcript shows, decided from segments and the turn's state; the views only read these.
 enum TranscriptRules {
-    /// Whether going to the end glides there. Opening a chat (its rows arriving into an empty transcript) jumps: a
-    /// long history would otherwise slide past for seconds (owner, 2026-10-01). A row added to an open chat glides.
-    static func animatesScroll(fromSegmentCount old: Int, to new: Int) -> Bool {
-        old > 0 && new > old
-    }
-
-    /// Whether the end is followed while the rows take their real heights (`settleAtEnd`): when a chat opens, and when
-    /// the transcript shrinks — choosing one answer of a regenerate group takes a turn away, and a single jump lands
-    /// on the old layout's end, leaving a blank band under the last answer (ISSUE-68). An emptied transcript has no end.
-    static func settlesAtEnd(fromSegmentCount old: Int, to new: Int) -> Bool {
-        old == 0 || (new > 0 && new < old)
-    }
-
     /// The desktop's `isLoading && isLastSegment`: only the last turn streams, and only while a turn is in flight.
     static func streamingTurnId(segments: [Segment], isTurnInFlight: Bool) -> String? {
         guard isTurnInFlight, case .assistantTurn(let turn)? = segments.last else { return nil }
@@ -92,35 +79,6 @@ enum TranscriptRules {
     static func streamingBlockId(_ blocks: [AssistantTurn.Block], isStreaming: Bool) -> String? {
         guard isStreaming, case .text(let text)? = blocks.last else { return nil }
         return text.id
-    }
-
-    /// Changes whenever the bottom of the transcript grows, so the view can follow it.
-    static func scrollKey(segments: [Segment], showsTypingIndicator: Bool, liveError: LiveRunError?) -> ScrollKey {
-        var key = ScrollKey(segmentId: segments.last?.id, showsTypingIndicator: showsTypingIndicator)
-        key.hasLiveError = liveError != nil
-        if case .assistantTurn(let turn)? = segments.last {
-            key.bodyLength = turn.body.utf8.count
-            key.stepCount = turn.steps.count
-            key.settledStepCount = turn.steps.count - turn.pendingToolCalls.count
-            key.cardCount = turn.toolCards.count
-            key.mediaCount = turn.blocks.count { if case .media = $0 { true } else { false } }
-            if case .thinking(let thinking)? = turn.steps.last { key.lastStepLength = thinking.text.utf8.count }
-            key.hasError = turn.error != nil
-        }
-        return key
-    }
-
-    struct ScrollKey: Equatable {
-        var segmentId: String?
-        var showsTypingIndicator: Bool
-        var bodyLength = 0
-        var stepCount = 0
-        var settledStepCount = 0
-        var cardCount = 0
-        var mediaCount = 0
-        var lastStepLength = 0
-        var hasError = false
-        var hasLiveError = false
     }
 
     /// One error per run: the live failure while this client saw it happen, else the one the rows carry.

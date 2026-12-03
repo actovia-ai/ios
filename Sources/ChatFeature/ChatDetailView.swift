@@ -43,15 +43,10 @@ public struct ChatDetailView: View, Equatable {
     @State private var recordingDiscardedAt: Date?
     /// The end of the transcript is in view (`TranscriptEnd`): a streaming reply is followed only then.
     @State private var isAtEnd = true
-    /// Whether the transcript end is visible; controls automatic anchoring when content height changes.
-    /// Older pages load during a finger scroll or its deceleration. A status-bar jump is an animation: loading pages
-    /// while UIKit is jumping to the top repeatedly rebuilds a long transcript and can blank the screen.
-    @State private var transcriptScrollPhase: ScrollPhase = .idle
+    @State private var transcriptPosition = ScrollPosition(id: TranscriptRows.endID, anchor: .bottom)
+    @State private var transcriptFollow = TranscriptFollow()
     @State private var transcriptScrollActivity = TranscriptScrollActivity()
-    @State private var isNearTranscriptTop = false
-    /// The older pages whose arrival the transcript has already answered: a page put in above is not a new message,
-    /// and must not scroll the reader to the end.
-    @State private var handledOlderPages = 0
+    @State private var olderHistoryIsVisible = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accentGlyph) private var accentGlyph
     @Environment(\.colorTone) private var colorTone
@@ -104,94 +99,88 @@ public struct ChatDetailView: View, Equatable {
     }
 
     public var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 24) {
-                    if viewModel.hasOlder {
-                        OlderHistoryRow(isLoading: viewModel.isLoadingOlder)
-                    }
-                    TranscriptRows(
-                        segments: viewModel.segments, streamingTurnId: viewModel.streamingTurnId,
-                        showsTypingIndicator: viewModel.showsPendingRow, liveError: viewModel.liveRunError,
-                        actions: transcriptActions, interactiveAnswers: viewModel.interactiveAnswers)
+        let rowSpacing: CGFloat = 24
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: rowSpacing) {
+                if viewModel.hasOlder {
+                    OlderHistoryRow(isLoading: viewModel.isLoadingOlder)
+                        .onScrollVisibilityChange(threshold: 0.01) { visible in
+                            olderHistoryIsVisible = visible
+                            requestOlderHistory()
+                        }
+                        .onDisappear { olderHistoryIsVisible = false }
                 }
-                .padding(.horizontal)
-                .readingColumn()
-                .padding(.top, 8)
-                // What is scrolled to: the end of the transcript and the room that keeps its last line off the
-                // composer.
-                .padding(.bottom, TranscriptRows.endRoom)
-                .id(TranscriptRows.endID)
-                .environment(\.generatedImageLoader, objects.imageLoader)
-                .environment(\.computerUseFrames, viewModel.computerUseFrames)
-                .environment(\.computerUseRemote, objects.computerUseRemote)
-                .environment(\.deepResearchJobs, objects.researchJobs)
-                .environment(\.runApprovals, viewModel.approvals)
-                .environment(\.memoryFoot, viewModel.memoryFoot)
-                .environment(\.placePhotoLoader, objects.placePhotos)
-                .environment(\.workspaceFileLoader, objects.workspaceFiles)
-                .environment(\.artifactSandbox, objects.artifactSandbox)
-                .environment(\.transcriptScrollActivity, transcriptScrollActivity)
-                .environment(\.readAloud, viewModel.readAloud)
-                .environment(
-                    \.markdownAskAbout, MarkdownAskAction { [viewModel] text in viewModel.askAbout(text) }
-                )
-                .environment(
-                    \.markdownEntityTap,
-                    MarkdownEntityAction { title in entity = EntityRequest(title: title) })
+                TranscriptRows(
+                    segments: viewModel.segments, streamingTurnId: viewModel.streamingTurnId,
+                    showsTypingIndicator: viewModel.showsPendingRow, liveError: viewModel.liveRunError,
+                    actions: transcriptActions, interactiveAnswers: viewModel.interactiveAnswers)
+                // Give the lazy layout a real last row so bottom positioning includes the room under the reply.
+                Color.clear
+                    .frame(height: TranscriptRows.endRoom - rowSpacing)
+                    .accessibilityHidden(true)
+                    .id(TranscriptRows.endID)
             }
-            // Pull down to retry a history load that failed (the composer stays disabled until it succeeds).
-            .scrollBounceBehavior(.always)
-            .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom, for: .initialOffset)
-            .defaultScrollAnchor(isAtEnd ? .bottom : nil, for: .sizeChanges)
-            .defaultScrollAnchor(.top, for: .alignment)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y <= -geometry.contentInsets.top + 44
-            } action: { _, nearTop in
-                isNearTranscriptTop = nearTop
-                if nearTop && loadsOlderHistory(in: transcriptScrollPhase) { loadOlder(proxy) }
-            }
-            .onScrollPhaseChange { _, phase in
-                transcriptScrollPhase = phase
-                transcriptScrollActivity.update(phase)
-                if isNearTranscriptTop && loadsOlderHistory(in: phase) { loadOlder(proxy) }
-            }
-            // What scrolls under the composer fades out, as under the title bar. Set, not left to the default: the
-            // default left the bottom edge bare, and a reply showed sharp below the bar and doubled in its glass.
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
-            // Tapping the transcript puts the keyboard away. Rows are not inert — an answer's
-            // Markdown holds tappable links, a timeline expands, a card opens — so this is
-            // attached *simultaneously*: it recognises alongside whatever the content does instead
-            // of competing with it, and a link inside a bubble still opens (measured with the
-            // keyboard both up and down). A tap gesture also does not consume the drag that
-            // scrolling, the interactive keyboard dismissal above and pull-to-refresh all need.
-            .simultaneousGesture(TapGesture().onEnded { isComposerFocused = false })
-            .refreshable {
-                await viewModel.loadHistory()
-                await viewModel.loadMemoryUsage()
-            }
-            .transcriptEnd(isAtEnd: $isAtEnd) { scrollToBottom(proxy, animated: true) }
-            .onChange(of: viewModel.segments.count) { old, new in
-                if viewModel.olderPageCount != handledOlderPages {
-                    handledOlderPages = viewModel.olderPageCount
-                    return
-                }
-                scrollToBottom(
-                    proxy, animated: TranscriptRules.animatesScroll(fromSegmentCount: old, to: new))
-                // A removed turn gets one correction. Late card-size changes use the size-change anchor while at end.
-                if new > 0 && new < old { scrollToBottom(proxy, animated: false) }
-            }
-            // Follow a reply as it streams in: the segment count is constant while the last turn grows. Not once
-            // the reader has scrolled up — the button over the composer brings them back.
-            .onChange(of: scrollKey) {
-                if isAtEnd { scrollToBottom(proxy, animated: false) }
-            }
-            // Sending adds the pending row; reaching it is the point of `isTurnInFlight` flipping.
-            .onChange(of: viewModel.isTurnInFlight) {
-                scrollToBottom(proxy, animated: true)
-            }
+            .scrollTargetLayout()
+            .padding(.horizontal)
+            .readingColumn()
+            .padding(.top, 8)
+            .environment(\.generatedImageLoader, objects.imageLoader)
+            .environment(\.computerUseFrames, viewModel.computerUseFrames)
+            .environment(\.computerUseRemote, objects.computerUseRemote)
+            .environment(\.deepResearchJobs, objects.researchJobs)
+            .environment(\.runApprovals, viewModel.approvals)
+            .environment(\.memoryFoot, viewModel.memoryFoot)
+            .environment(\.placePhotoLoader, objects.placePhotos)
+            .environment(\.workspaceFileLoader, objects.workspaceFiles)
+            .environment(\.artifactSandbox, objects.artifactSandbox)
+            .environment(\.artifactPreviewCache, objects.artifactPreviews)
+            .environment(\.transcriptScrollActivity, transcriptScrollActivity)
+            .environment(\.readAloud, viewModel.readAloud)
+            .environment(
+                \.markdownAskAbout, MarkdownAskAction { [viewModel] text in viewModel.askAbout(text) }
+            )
+            .environment(
+                \.markdownEntityTap,
+                MarkdownEntityAction { title in entity = EntityRequest(title: title) })
         }
+        // Pull down to retry a history load that failed (the composer stays disabled until it succeeds).
+        .scrollBounceBehavior(.always)
+        .scrollDismissesKeyboard(.interactively)
+        .scrollPosition($transcriptPosition)
+        .defaultScrollAnchor(.bottom, for: .initialOffset)
+        .defaultScrollAnchor(transcriptFollow.followsEnd ? .bottom : nil, for: .sizeChanges)
+        .defaultScrollAnchor(.top, for: .alignment)
+        .onScrollPhaseChange { _, phase, context in
+            transcriptScrollActivity.update(phase)
+            guard viewModel.hasLoadedHistory || !viewModel.segments.isEmpty else { return }
+            let distance = TranscriptEnd.distance(context.geometry)
+            // During a gesture, the bottom anchor must yield before any rich row can change size.
+            if transcriptFollow.update(phase: phase, distance: distance) {
+                transcriptPosition.scrollTo(id: TranscriptRows.endID, anchor: .bottom)
+            }
+            requestOlderHistory()
+        }
+        // What scrolls under the composer fades out, as under the title bar. Set, not left to the default: the
+        // default left the bottom edge bare, and a reply showed sharp below the bar and doubled in its glass.
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
+        // Tapping the transcript puts the keyboard away. Rows are not inert — an answer's
+        // Markdown holds tappable links, a timeline expands, a card opens — so this is
+        // attached *simultaneously*: it recognises alongside whatever the content does instead
+        // of competing with it, and a link inside a bubble still opens (measured with the
+        // keyboard both up and down). A tap gesture also does not consume the drag that
+        // scrolling, the interactive keyboard dismissal above and pull-to-refresh all need.
+        .simultaneousGesture(TapGesture().onEnded { isComposerFocused = false })
+        .refreshable {
+            await viewModel.loadHistory()
+            await viewModel.loadMemoryUsage()
+        }
+        .transcriptEnd(isAtEnd: $isAtEnd) { scrollToBottom(animated: true) }
+        .onChange(of: viewModel.hasLoadedHistory, initial: true) { _, loaded in
+            if loaded && transcriptFollow.followsEnd { scrollToBottom(animated: false) }
+        }
+        // An explicit send or retry brings its pending reply into view. Finishing or attaching to a
+        // turn must respect a reader who has scrolled up.
+        .onChange(of: viewModel.sendCount) { scrollToBottom(animated: true) }
         .overlay(alignment: .top) {
             if !viewModel.hasLoadedHistory && viewModel.errorMessage == nil {
                 TranscriptSkeleton().allowsHitTesting(false)
@@ -609,36 +598,18 @@ public struct ChatDetailView: View, Equatable {
             })
     }
 
-    private var scrollKey: TranscriptRules.ScrollKey {
-        TranscriptRules.scrollKey(
-            segments: viewModel.segments, showsTypingIndicator: viewModel.showsPendingRow,
-            liveError: viewModel.liveRunError)
+    private func requestOlderHistory() {
+        guard olderHistoryIsVisible, transcriptFollow.isUserScrolling, viewModel.hasOlder,
+            !viewModel.isLoadingOlder
+        else { return }
+        // The scroll position tracks the visible row IDs as older rows are inserted above them.
+        Task { await viewModel.loadOlder() }
     }
 
-    private func loadsOlderHistory(in phase: ScrollPhase) -> Bool {
-        phase == .interacting || phase == .decelerating
-    }
-
-    /// Loads the page before the first run shown and keeps the reader where they were: on the run that was first, or —
-    /// when the transcript was short enough to show its end — at the end.
-    private func loadOlder(_ proxy: ScrollViewProxy) {
-        let first = viewModel.segments.first?.id
-        Task {
-            await viewModel.loadOlder()
-            if isAtEnd {
-                scrollToBottom(proxy, animated: false)
-            } else if let first {
-                proxy.scrollTo(first, anchor: .top)
-            }
-        }
-    }
-
-    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool) {
-        guard !viewModel.segments.isEmpty || viewModel.showsPendingRow else { return }
-        if animated {
-            withAnimation { proxy.scrollTo(TranscriptRows.endID, anchor: .bottom) }
-        } else {
-            proxy.scrollTo(TranscriptRows.endID, anchor: .bottom)
+    private func scrollToBottom(animated: Bool) {
+        transcriptFollow.resumeFollowing()
+        withAnimation(animated && !reduceMotion ? .default : nil) {
+            transcriptPosition.scrollTo(id: TranscriptRows.endID, anchor: .bottom)
         }
     }
 }
@@ -663,6 +634,7 @@ final class ChatScreenObjects {
     let placePhotos: PlacePhotoLoader
     /// The computer's artifact sandbox page, through the same paired session.
     let artifactSandbox: ArtifactSandboxSource
+    let artifactPreviews = ArtifactPreviewCache()
     /// This chat's workspace files (a file card's View), through the same paired session.
     let workspaceFiles: WorkspaceFileLoader
     /// Wikipedia's summaries for entity links, through the same paired session.

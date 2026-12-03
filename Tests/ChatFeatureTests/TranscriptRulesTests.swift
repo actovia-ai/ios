@@ -117,40 +117,42 @@ struct TimelineVisibilityTests {
     }
 }
 
-@Suite("TranscriptRules: scroll key")
-struct ScrollKeyTests {
-    /// Opening a chat lands on its end at once: sliding through a long history to get there is slow to watch (owner,
-    /// 2026-10-01). A message added while the chat is open still glides in.
-    @Test("opening a chat jumps to the end; a segment added after that scrolls smoothly")
-    func jumpOnOpen() {
-        #expect(!TranscriptRules.animatesScroll(fromSegmentCount: 0, to: 240))
-        #expect(!TranscriptRules.animatesScroll(fromSegmentCount: 0, to: 1))
-        #expect(TranscriptRules.animatesScroll(fromSegmentCount: 240, to: 241))
-        #expect(TranscriptRules.animatesScroll(fromSegmentCount: 2, to: 3))
+@Suite("Transcript: following the latest message")
+struct TranscriptFollowTests {
+    @Test("history and late layout changes keep following the bottom until the reader scrolls")
+    func initialAndFirstDrag() {
+        var follow = TranscriptFollow()
+        #expect(follow.followsEnd)
+        _ = follow.update(phase: .idle, distance: 360)
+        #expect(follow.followsEnd)
+        _ = follow.update(phase: .interacting, distance: 1)
+        #expect(follow.isUserScrolling)
+        #expect(!follow.followsEnd)
+        _ = follow.update(phase: .decelerating, distance: 60)
+        _ = follow.update(phase: .idle, distance: 60)
+        #expect(!follow.isUserScrolling)
+        #expect(!follow.followsEnd)
     }
 
-    /// ISSUE-68: choosing one answer of a regenerate group takes a turn away, and the rows that stood below the end
-    /// are re-measured after the jump — the transcript was left past its end, a blank band under the last answer.
-    /// A shrinking transcript settles at its end again, as an opening one does; a growing one only glides.
-    @Test("a transcript that opens or shrinks settles at its end; one that grows does not")
-    func settlesWhenShrinking() {
-        #expect(TranscriptRules.settlesAtEnd(fromSegmentCount: 0, to: 240))
-        #expect(TranscriptRules.settlesAtEnd(fromSegmentCount: 5, to: 4))
-        #expect(!TranscriptRules.settlesAtEnd(fromSegmentCount: 4, to: 5))
-        #expect(!TranscriptRules.settlesAtEnd(fromSegmentCount: 4, to: 0))
+    @Test("the reader resumes following by reaching the bottom or asking to jump there")
+    func resumesAtEnd() {
+        var follow = TranscriptFollow()
+        _ = follow.update(phase: .interacting, distance: 120)
+        let resumed = follow.update(phase: .idle, distance: 0)
+        #expect(resumed)
+        #expect(follow.followsEnd)
+        _ = follow.update(phase: .interacting, distance: 120)
+        follow.resumeFollowing()
+        #expect(follow.followsEnd)
+        #expect(!follow.isUserScrolling)
     }
 
-    @Test("the key changes as the last turn's body, steps, cards or dots change, and not otherwise")
-    func followsGrowth() {
-        let base = TranscriptRules.scrollKey(segments: segments(answered), showsTypingIndicator: false, liveError: nil)
-        #expect(base == TranscriptRules.scrollKey(segments: segments(answered), showsTypingIndicator: false, liveError: nil))
-        let longer = segments(answered.replacingOccurrences(of: "Hello", with: "Hello there"))
-        #expect(base != TranscriptRules.scrollKey(segments: longer, showsTypingIndicator: false, liveError: nil))
-        #expect(base != TranscriptRules.scrollKey(segments: segments(answered), showsTypingIndicator: true, liveError: nil))
-        let pending = TranscriptRules.scrollKey(segments: segments(answerThenPendingTool), showsTypingIndicator: false, liveError: nil)
-        let settled = TranscriptRules.scrollKey(segments: segments(answerThenToolResult), showsTypingIndicator: false, liveError: nil)
-        #expect(pending != settled)
-        #expect(base != TranscriptRules.scrollKey(segments: segments(answered), showsTypingIndicator: false, liveError: LiveRunError(runId: "u1", message: "x")))
+    @Test("a programmatic scroll does not start paging")
+    func programmaticScroll() {
+        var follow = TranscriptFollow()
+        _ = follow.update(phase: .animating, distance: 200)
+        #expect(!follow.isUserScrolling)
+        #expect(follow.followsEnd)
     }
 }
 
