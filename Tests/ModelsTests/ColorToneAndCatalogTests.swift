@@ -25,16 +25,17 @@ struct ColorToneAndCatalogTests {
         #expect(ColorTone.allCases.map(\.rawValue) == ["neutral", "emerald", "blue", "violet", "rose", "orange", "yellow"])
     }
 
-    @Test("the fills are the reference's colours in light")
-    func fillsAreTheReference() {
-        let expected: [ColorTone: String] = [
-            .emerald: "#6CB362", .blue: "#5480F0", .violet: "#8553E7", .rose: "#E17EAD", .orange: "#DE8344",
-            .yellow: "#EDC859",
+    @Test("solid color fills match the desktop palette in either appearance")
+    func fillsMatchDesktop() {
+        let expected: [ColorTone: OKLCH] = [
+            .emerald: OKLCH(lightness: 0.432, chroma: 0.095, hue: 166.913),
+            .blue: OKLCH(lightness: 0.424, chroma: 0.199, hue: 265.638),
+            .yellow: OKLCH(lightness: 0.476, chroma: 0.114, hue: 61.907),
         ]
-        for (tone, hex) in expected {
-            #expect(tone.fill(.light).components(in: .sRGB).hexString == hex, "\(tone)")
+        for (tone, fill) in expected {
+            #expect(tone.fill(.light) == fill)
+            #expect(tone.fill(.dark) == fill)
         }
-        #expect(ColorTone.neutral.reference == nil)
     }
 
     @Test("neutral is the desktop's default, shadcn's black and white: its base tokens, converted")
@@ -62,73 +63,37 @@ struct ColorToneAndCatalogTests {
         #expect(ColorTone.blue.accentHueAngle != nil)
     }
 
-    @Test("on a dark page a fill keeps its hue, a touch lighter and a little less colourful")
-    func darkFills() {
-        for tone in ColorTone.allCases where tone != .neutral {
-            let light = tone.fill(.light)
-            let dark = tone.fill(.dark)
-            #expect(abs(dark.hue - light.hue) < 0.5, "\(tone)")
-            #expect(dark.lightness > light.lightness, "\(tone)")
-            #expect(dark.lightness - light.lightness < 0.06, "\(tone)")
-            #expect(dark.chroma < light.chroma, "\(tone)")
-            #expect(dark.chroma > light.chroma * 0.8, "\(tone)")
-        }
-    }
-
-    @Test(
-        "an ink reads as text on the page at 4.5:1, light and dark, and at 7:1 under Increase Contrast",
-        arguments: ColorTone.allCases)
+    @Test("ink remains readable across appearances and increased contrast", arguments: ColorTone.allCases)
     func inksRead(tone: ColorTone) {
         for scheme in [ColorTone.Scheme.light, .dark] {
-            let fill = tone.fill(scheme)
             for (increased, minimum) in [(false, 4.5), (true, 7.0)] {
                 let ink = tone.ink(scheme, increasedContrast: increased)
                 for background in ColorTone.pageLuminances(scheme) {
                     #expect(ink.contrast(onLuminance: background) >= minimum, "\(tone) \(scheme) \(increased)")
                 }
-                // The same hue, moved away from the page and no further than the contrast asks.
-                #expect(abs(ink.hue - fill.hue) < 0.5, "\(tone)")
-                #expect(scheme == .light ? ink.lightness <= fill.lightness : ink.lightness >= fill.lightness)
-                #expect(ink.contrast(onLuminance: scheme == .light ? 1 : 0.0185) < minimum + 1.2 || ink == fill.mapped(into: ColorTone.gamut))
+            }
+        }
+        if tone != .neutral {
+            #expect(tone.ink(.dark).lightness > tone.fill(.dark).lightness)
+        }
+    }
+
+    @Test("colored actions pair with white foregrounds in both appearances")
+    func glyphOnFills() {
+        for tone in ColorTone.allCases where tone != .neutral {
+            for scheme in [ColorTone.Scheme.light, .dark] {
+                #expect(tone.glyph(scheme) == .white)
+                #expect(ColorTone.contrast(tone.glyph(scheme), tone.fill(scheme).components(in: .sRGB)) >= 4.5)
             }
         }
     }
 
-    @Test("a fill that reads already is its own ink; one that does not is never used as text")
-    func inkIsTheFillWhenItReads() {
-        // Violet on white is 4.8:1 as it is.
-        #expect(ColorTone.violet.ink(.light) == ColorTone.violet.fill(.light))
-        // Yellow on white is 1.6:1.
-        let yellow = ColorTone.yellow.fill(.light)
-        #expect(yellow.contrast(onLuminance: 1) < 2)
-        let ink = ColorTone.yellow.ink(.light)
-        #expect(ink.lightness < yellow.lightness - 0.2)
-    }
-
-    @Test("colored actions are white in dark mode; light mode chooses by contrast")
-    func glyphOnFills() {
-        for tone in ColorTone.allCases where tone != .neutral {
-            #expect(tone.glyph(.dark) == .white, "\(tone)")
-            let fill = tone.fill(.light).components(in: .sRGB)
-            let expected: ColorTone.RGB = ColorTone.glyphIsWhite(on: fill) ? .white : .black
-            #expect(tone.glyph(.light) == expected)
-            #expect(ColorTone.contrast(expected, fill) >= 3)
-        }
-        #expect(ColorTone.neutral.glyph(.dark).hexString == "#171717")
-    }
-
-    @Test("the bubble's surface is the fill washed far into the page: mostly page, the tone still in it")
+    @Test("bubble mixes match desktop OKLab tokens")
     func surfaces() {
-        let wash = ColorTone.RGB.white.mixed(with: .init(hex: 0x5480F0), share: ColorTone.surfaceShare(.light))
-        #expect(near(ColorTone.blue.surface(.light), wash))
-        #expect(ColorTone.blue.surface(.light).hexString == "#E7EDFD")
-        let dark = ColorTone.blue.surface(.dark)
-        #expect(dark.blue > dark.red)
-        #expect(dark.blue < 0.3)
-        // Neutral's is a grey: the desktop's `--secondary`.
-        let neutral = ColorTone.neutral.surface(.light)
-        #expect(near(neutral, .init(red: neutral.green, green: neutral.green, blue: neutral.green)))
-        #expect(neutral.hexString == "#F5F5F5")
+        let light = OKLCH(lightness: 0.77 + 0.424 * 0.23, chroma: 0.199 * 0.23, hue: 265.638)
+        let dark = OKLCH(lightness: 0.145 * 0.7 + 0.707 * 0.3, chroma: 0.165 * 0.3, hue: 254.624)
+        #expect(ColorTone.blue.surface(.light) == light.components(in: .sRGB))
+        #expect(ColorTone.blue.surface(.dark) == dark.components(in: .sRGB))
     }
 
     private func near(_ a: ColorTone.RGB, _ b: ColorTone.RGB, _ tolerance: Double = 0.001) -> Bool {

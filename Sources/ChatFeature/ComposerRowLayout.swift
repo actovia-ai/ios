@@ -149,22 +149,7 @@ extension View {
 }
 
 private struct ComposerSurface: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
-
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: ComposerRowLayout.cornerRadius)
-        let dark = colorScheme == .dark
-        let fill = Color(uiColor: dark ? .secondarySystemBackground : .systemBackground)
-        content
-            // An opaque fill keeps the transcript from competing with the draft.
-            .background(fill, in: shape)
-            .glassEffect(.regular.tint(fill.opacity(0.5)), in: shape)
-            .overlay {
-                if dark {
-                    shape.strokeBorder(.white.opacity(contrast == .increased ? 0.62 : 0.36), lineWidth: 1)
-                        .allowsHitTesting(false)
-                }
-            }
+        content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: ComposerRowLayout.cornerRadius))
     }
 }

@@ -27,16 +27,20 @@ struct InteractiveUINode: Decodable, Equatable, Sendable {
     func number(_ key: String) -> Double { props[key]?.numberValue ?? 0 }
 
     func value(in state: [String: Double]) -> Double? {
-        let value = Self.evaluate(props["value"], in: state)
+        value { state[$0] }
+    }
+
+    func value(lookup: (String) -> Double?) -> Double? {
+        let value = Self.evaluate(props["value"], lookup: lookup)
         return value.isFinite && abs(value) <= 9_007_199_254_740_991 ? value : nil
     }
 
-    private static func evaluate(_ expression: JSONValue?, in state: [String: Double]) -> Double {
+    private static func evaluate(_ expression: JSONValue?, lookup: (String) -> Double?) -> Double {
         guard case .object(let fields) = expression else { return .nan }
         if let value = fields["number"]?.numberValue { return value }
-        if let name = fields["variable"]?.stringValue { return state[name] ?? .nan }
-        let left = evaluate(fields["left"], in: state)
-        let right = evaluate(fields["right"], in: state)
+        if let name = fields["variable"]?.stringValue { return lookup(name) ?? .nan }
+        let left = evaluate(fields["left"], lookup: lookup)
+        let right = evaluate(fields["right"], lookup: lookup)
         switch fields["operator"]?.stringValue {
         case "+": return left + right
         case "-": return left - right
@@ -142,6 +146,46 @@ enum InteractiveUIFences {
     }
 }
 
+/// A slider mutates a single cell. Only views that read that cell are invalidated.
+@MainActor
+@Observable
+final class InteractiveUIValue {
+    var current: Double
+
+    init(_ initial: Double) {
+        current = initial
+    }
+}
+
+@MainActor
+struct InteractiveUIState {
+    let defaults: [String: Double]
+    let bindings: [String: InteractiveUIValue]
+
+    init(defaults: [String: Double], previous: Self?) {
+        self.defaults = defaults
+        var bindings: [String: InteractiveUIValue] = [:]
+        for (name, value) in defaults {
+            if previous?.defaults[name] == value, let binding = previous?.bindings[name] {
+                bindings[name] = binding
+            } else {
+                bindings[name] = InteractiveUIValue(value)
+            }
+        }
+        self.bindings = bindings
+    }
+
+    func value(_ name: String) -> Double? { bindings[name]?.current }
+
+    func reset() {
+        for (name, value) in defaults {
+            if let binding = bindings[name], binding.current != value {
+                binding.current = value
+            }
+        }
+    }
+}
+
 struct InteractiveUIBlock: View {
     let code: String
     let closed: Bool
@@ -155,16 +199,13 @@ struct InteractiveUIBlock: View {
 
     @State private var document: InteractiveUIDocument?
     @State private var completedInput: Input?
-    @State private var changedValues: [String: Double] = [:]
+    @State private var values: InteractiveUIState?
 
     var body: some View {
         let input = Input(code: code, closed: closed)
         VStack(alignment: .leading, spacing: 0) {
-            if let document {
-                let values = document.defaults.merging(changedValues) { _, changed in changed }
-                InteractiveUINodes(
-                    nodes: document.nodes, values: values, media: media, citations: citations,
-                    setValue: { changedValues[$0] = $1 }, reset: { changedValues = [:] })
+            if let document, let values {
+                InteractiveUINodes(nodes: document.nodes, values: values, media: media, citations: citations)
             } else if closed && completedInput == input {
                 MarkdownCodeBlockView(language: InteractiveUIFences.language, code: code)
             }
@@ -172,6 +213,7 @@ struct InteractiveUIBlock: View {
         .task(id: input) {
             let result = await InteractiveUICompiler.shared.compile(input.code, closed: input.closed)
             guard !Task.isCancelled else { return }
+            values = result.map { InteractiveUIState(defaults: $0.defaults, previous: values) }
             document = result
             completedInput = input
         }

@@ -19,6 +19,7 @@ public enum MessageGalleryLaunch {
     static var section: Int? {
         value(after: "-MessageGallerySection").flatMap { Int($0) ?? MessageGalleryFixtures.namedSection($0) }
     }
+    static var showsOnlySection: Bool { ProcessInfo.processInfo.arguments.contains("-MessageGalleryOnly") }
     static var scrollsToEnd: Bool { ProcessInfo.processInfo.arguments.contains("-MessageGalleryEnd") }
     static var opensSheet: Bool { ProcessInfo.processInfo.arguments.contains("-MessageGallerySheet") }
     static var opensEmptySheet: Bool { ProcessInfo.processInfo.arguments.contains("-MessageGallerySheetEmpty") }
@@ -63,7 +64,13 @@ public struct MessageGalleryView: View {
     @Environment(\.toneAccent) private var toneAccent
     @Environment(\.toneInk) private var toneInk
     @Environment(\.colorScheme) private var colorScheme
-    private let runs = MessageGalleryFixtures.runs.map(PreparedRun.init)
+    private let runs: [PreparedRun] = {
+        let fixtures = MessageGalleryFixtures.runs
+        if MessageGalleryLaunch.showsOnlySection, let index = MessageGalleryLaunch.section, fixtures.indices.contains(index) {
+            return [PreparedRun(fixtures[index])]
+        }
+        return fixtures.map(PreparedRun.init)
+    }()
 
     public init() {}
 
@@ -110,7 +117,7 @@ public struct MessageGalleryView: View {
                     withAnimation { proxy.scrollTo(TranscriptRows.endID, anchor: .bottom) }
                 }
                 .task {
-                    if MessageGalleryLaunch.opensSheet, let run = MessageGalleryLaunch.sheetRun.map({ runs[$0] }) ?? runs.last {
+                    if MessageGalleryLaunch.opensSheet, let run = MessageGalleryLaunch.sheetRun.flatMap({ runs.indices.contains($0) ? runs[$0] : nil }) ?? runs.last {
                         sheet = sourcesSheet(in: run, turnId: nil, marker: MessageGalleryLaunch.sheetMarker)
                     } else if MessageGalleryLaunch.opensEmptySheet, let first = runs.first {
                         sheet = sourcesSheet(in: first, turnId: nil, marker: nil)

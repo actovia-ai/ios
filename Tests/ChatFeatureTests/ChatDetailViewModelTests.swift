@@ -239,7 +239,8 @@ struct ChatDetailViewModelTests {
         await vm.sendMessage()
 
         let body = try recorder.onlyJSONBody(forPOST: "/api/v1/chat")
-        #expect(Set(body.keys) == ["id", "message", "advancedTools", "protocol"])
+        #expect(Set(body.keys) == ["id", "message", "advancedTools", "protocol", "interactiveUI"])
+        #expect(body["interactiveUI"] as? Int == 3)
         #expect(body["id"] as? String == "c1")
         #expect(body["protocol"] as? Int == 2)
         #expect((body["advancedTools"] as? [Any])?.isEmpty == true)

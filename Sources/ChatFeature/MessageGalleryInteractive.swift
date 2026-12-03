@@ -29,10 +29,81 @@ extension MessageGalleryFixtures {
         ```
         """
 
+    static let calculatorSample = """
+        ```actovia-ui
+        <UI version="3">
+          <Card title="每月 API 成本估算">
+            <Text text="每百万 token：未缓存 $1，缓存 $0.03，输出 $3。" />
+            <Slider label="每月输入" bind="input" min="0" max="1000" step="10" default="160" suffix="M" />
+            <Slider label="每月输出" bind="output" min="0" max="200" step="5" default="20" suffix="M" />
+            <Slider label="缓存命中率" bind="cache" min="0" max="100" step="1" default="80" suffix="%" />
+            <Divider />
+            <Metric label="估计月费" value="input * (1 - cache / 100) + input * cache / 100 * 0.03 + output * 3" format="currency" tone="accent" />
+            <BarChart label="成本构成" suffix=" 美元">
+              <Point label="未缓存输入" value="input * (1 - cache / 100)" />
+              <Point label="缓存输入" value="input * cache / 100 * 0.03" />
+              <Point label="输出" value="output * 3" tone="accent" />
+            </BarChart>
+            <Button text="恢复默认" action="reset" />
+          </Card>
+        </UI>
+        ```
+        """
+
+    static let layoutsSample = """
+        ### 发布流程
+
+        ```actovia-ui
+        <UI version="3">
+          <Diagram label="在同一个已验证的提交上发布正式版" width="360" height="244">
+            <Path d="M 180 56 V 81 M 175 76 L 180 81 L 185 76 M 180 134 V 160 H 88 V 180 M 83 175 L 88 180 L 93 175 M 180 160 H 272 V 180 M 267 175 L 272 180 L 277 175" />
+            <Rect x="92" y="8" width="176" height="48" text="功能分支" detail="提交 PR · 评审与 CI" />
+            <Rect x="92" y="82" width="176" height="52" text="合入 main" detail="保留待发布提交" />
+            <Circle cx="180" cy="160" radius="3" tone="accent" />
+            <Rect x="8" y="181" width="160" height="54" text="测试版" detail="v1.2.0-beta.1" tone="caution" />
+            <Rect x="192" y="181" width="160" height="54" text="正式版" detail="验证通过 · v1.2.0" tone="positive" />
+          </Diagram>
+        </UI>
+        ```
+
+        ### 航班卡片（示例）
+
+        ```actovia-ui
+        <UI version="3">
+          <Card title="往返行程">
+            <Heading text="12 月 12 日 · 周六" />
+            <Row gap="large">
+              <Stack gap="small"><Heading text="09:20 · HND" /><Text text="东京羽田 T3" /></Stack>
+              <Stack gap="small"><Heading text="11:45 · CTS" /><Text text="札幌新千岁 · 直飞" /></Stack>
+            </Row>
+            <Divider />
+            <Heading text="12 月 15 日 · 周二" />
+            <Row gap="large">
+              <Stack gap="small"><Heading text="16:10 · CTS" /><Text text="札幌新千岁" /></Stack>
+              <Stack gap="small"><Heading text="18:00 · HND" /><Text text="东京羽田 T3 · 直飞" /></Stack>
+            </Row>
+            <Divider />
+            <Text text="**待确认** · ¥1,280 往返（示例价格）" />
+          </Card>
+        </UI>
+        ```
+
+        | 日期 | 计划 |
+        | --- | --- |
+        | 12.12 | 抵达 |
+        | 12.15 | 返程 |
+        """
+
     static let interactiveRuns: [Run] = [
         Run(
             title: "Interactive UI: chart and quiz",
             json: interactiveRun(id: "markup1", question: "Show the steel comparison and a Japanese quiz.", reply: markupSample)),
+        Run(
+            title: "Interactive UI: live calculator",
+            json: interactiveRun(id: "markup2", question: "做一个可以拖动的 API 成本计算器。", reply: calculatorSample)),
+        Run(
+            title: "Interactive UI: diagram and composed itinerary",
+            json: interactiveRun(id: "markup3", question: "看一下流程图和航班卡片的移动端排版。", reply: layoutsSample)),
         Run(
             title: "A questionnaire in the answer",
             json: interactiveRun(
@@ -59,7 +130,7 @@ extension MessageGalleryFixtures {
     ]
 
     /// The interactive runs' names, in their order at the end of `runs`.
-    static let interactiveNames = ["markup", "ask", "confirm", "answered", "steps", "entity", "stock"]
+    static let interactiveNames = ["markup", "calculator", "layouts", "ask", "confirm", "answered", "steps", "entity", "stock"]
 
     /// The run index a `-MessageGallerySection` name stands for.
     static func namedSection(_ name: String) -> Int? {

@@ -10,31 +10,35 @@ struct MarkdownTableView: View {
     @ScaledMetric(relativeTo: .subheadline) private var maxCellWidth: CGFloat = 260
     @Environment(\.markdownUnderlinesLinks) private var underlinesLinks
 
+    @State private var viewportWidth: CGFloat = 0
+
     private var columnCount: Int {
         max(table.header.count, table.rows.map(\.count).max() ?? 0)
     }
 
     var body: some View {
         ScrollView(.horizontal) {
-            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-                GridRow {
-                    ForEach(0..<columnCount, id: \.self) { column in
-                        cell(table.header[safe: column], column: column, isHeader: true)
-                    }
-                }
-                ForEach(Array(table.rows.enumerated()), id: \.offset) { _, row in
-                    Divider()
+            MarkdownTableWidth(minimum: viewportWidth) {
+                Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
                     GridRow {
                         ForEach(0..<columnCount, id: \.self) { column in
-                            cell(row[safe: column], column: column, isHeader: false)
+                            cell(table.header[safe: column], column: column, isHeader: true)
+                        }
+                    }
+                    ForEach(Array(table.rows.enumerated()), id: \.offset) { _, row in
+                        Divider()
+                        GridRow {
+                            ForEach(0..<columnCount, id: \.self) { column in
+                                cell(row[safe: column], column: column, isHeader: false)
+                            }
                         }
                     }
                 }
             }
-            .fixedSize()
             .overlay { MarkdownBlockShape.shape.strokeBorder(Color(uiColor: .separator), lineWidth: 0.5) }
             .clipShape(MarkdownBlockShape.shape)
         }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { viewportWidth = $0 }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .markdownTrailingFade()
     }
@@ -84,6 +88,21 @@ struct MarkdownTableView: View {
         case .trailing: .topTrailing
         default: .topLeading
         }
+    }
+}
+
+private struct MarkdownTableWidth: Layout {
+    let minimum: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let grid = subviews.first else { return .zero }
+        let width = max(minimum, grid.sizeThatFits(.unspecified).width)
+        let height = grid.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
     }
 }
 

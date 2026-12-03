@@ -9,7 +9,7 @@ struct MessageGalleryInteractiveTests {
     func namedSections() {
         let count = MessageGalleryFixtures.runs.count
         let names = MessageGalleryFixtures.interactiveNames
-        #expect(names == ["ask", "confirm", "answered", "steps", "entity", "stock"])
+        #expect(names == ["markup", "calculator", "layouts", "ask", "confirm", "answered", "steps", "entity", "stock"])
         #expect(MessageGalleryFixtures.interactiveRuns.count == names.count)
         for (offset, name) in names.enumerated() {
             #expect(MessageGalleryFixtures.namedSection(name) == count - names.count + offset, "\(name)")

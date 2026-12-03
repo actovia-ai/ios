@@ -1,13 +1,12 @@
 import MarkdownKit
 import SwiftUI
+import UIKit
 
 struct InteractiveUINodes: View {
     let nodes: [InteractiveUINode]
-    let values: [String: Double]
+    let values: InteractiveUIState
     let media: InteractiveUIMediaIndex
     let citations: InteractiveUICitations
-    let setValue: (String, Double) -> Void
-    let reset: () -> Void
     var spacing: CGFloat = 10
 
     var body: some View {
@@ -27,7 +26,7 @@ struct InteractiveUINodes: View {
     @ViewBuilder
     private func item(_ node: InteractiveUINode) -> some View {
         let nested = InteractiveUINodes(
-            nodes: node.children, values: values, media: media, citations: citations, setValue: setValue, reset: reset,
+            nodes: node.children, values: values, media: media, citations: citations,
             spacing: gap(node))
         switch node.type {
         case .card:
@@ -66,19 +65,13 @@ struct InteractiveUINodes: View {
         case .divider:
             Divider()
         case .slider:
-            slider(node)
-        case .metric:
-            if let value = node.value(in: values) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: node.text("label")).font(.subheadline).foregroundStyle(.secondary)
-                    Text(verbatim: formatted(value, node: node))
-                        .font(.title2.weight(.semibold)).monospacedDigit()
-                        .foregroundStyle(interactiveUIColor(node.text("tone"), fallback: .primary))
-                }
-                .accessibilityElement(children: .combine)
+            if let binding = values.bindings[node.text("bind")] {
+                InteractiveUISlider(node: node, binding: binding)
             }
+        case .metric:
+            InteractiveUIMetric(node: node, values: values)
         case .button:
-            Button(action: reset) {
+            Button(action: values.reset) {
                 Text(verbatim: node.text("text")).frame(minHeight: 32)
             }
             .buttonStyle(.bordered)
@@ -97,34 +90,30 @@ struct InteractiveUINodes: View {
         }
     }
 
-    private func slider(_ node: InteractiveUINode) -> some View {
-        let label = node.text("label")
-        let name = node.text("bind")
-        let value = values[name] ?? node.number("default")
-        let displayed = interactiveUINumber(value) + node.text("suffix")
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: label).font(.subheadline)
-                Spacer()
-                Text(verbatim: displayed).font(.subheadline.weight(.semibold)).monospacedDigit()
-            }
-            .accessibilityHidden(true)
-            Slider(
-                value: Binding(get: { value }, set: { setValue(name, $0) }),
-                in: node.number("min")...node.number("max"),
-                step: node.number("step")
-            ) {
-                Text(verbatim: label)
-            }
-            .accessibilityValue(Text(verbatim: displayed))
-        }
-    }
-
     private func gap(_ node: InteractiveUINode) -> CGFloat {
         switch node.text("gap") {
         case "small": 6
         case "large": 16
         default: 10
+        }
+    }
+
+}
+
+private struct InteractiveUIMetric: View {
+    let node: InteractiveUINode
+    let values: InteractiveUIState
+    @Environment(\.toneInk) private var ink
+
+    var body: some View {
+        if let value = node.value(lookup: values.value) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: node.text("label")).font(.subheadline).foregroundStyle(.secondary)
+                Text(verbatim: formatted(value, node: node))
+                    .font(.title2.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(interactiveUIColor(node.text("tone"), accent: ink, fallback: .primary))
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -140,6 +129,107 @@ struct InteractiveUINodes: View {
             number = interactiveUINumber(value)
         }
         return number + node.text("suffix")
+    }
+}
+
+private struct InteractiveUISlider: View {
+    let node: InteractiveUINode
+    let binding: InteractiveUIValue
+    @Environment(\.toneInk) private var ink
+
+    var body: some View {
+        let label = node.text("label")
+        let value = binding.current
+        let displayed = interactiveUINumber(value) + node.text("suffix")
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: label).foregroundStyle(.secondary)
+                Spacer()
+                Text(verbatim: displayed).fontWeight(.semibold).monospacedDigit()
+            }
+            .font(.subheadline)
+            .accessibilityHidden(true)
+            InteractiveUISliderTrack(
+                value: value, minimum: node.number("min"), maximum: node.number("max"), step: node.number("step"),
+                label: label, valueDescription: displayed, tint: UIColor(ink)
+            ) { value in
+                if binding.current != value { binding.current = value }
+            }
+            .frame(height: 44)
+        }
+    }
+}
+
+private struct InteractiveUISliderTrack: UIViewRepresentable {
+    let value: Double
+    let minimum: Double
+    let maximum: Double
+    let step: Double
+    let label: String
+    let valueDescription: String
+    let tint: UIColor
+    let onChange: (Double) -> Void
+
+    func makeUIView(context: Context) -> Track {
+        let slider = Track()
+        slider.minimumValue = 0
+        slider.maximumValue = 1
+        slider.maximumTrackTintColor = .tertiaryLabel
+        slider.setThumbImage(Self.thumb, for: .normal)
+        slider.setThumbImage(Self.thumb, for: .highlighted)
+        slider.addTarget(slider, action: #selector(Track.changed), for: .valueChanged)
+        return slider
+    }
+
+    func updateUIView(_ slider: Track, context: Context) {
+        slider.accessibilityLabel = label
+        slider.accessibilityValue = valueDescription
+        slider.minimumTrackTintColor = tint
+        slider.onChange = { fraction in
+            let snapped = commit(minimum + fraction * (maximum - minimum))
+            return (snapped - minimum) / (maximum - minimum)
+        }
+        slider.onAdjust = { direction in _ = commit(value + direction * step) }
+        if !slider.isTracking {
+            slider.value = Float((value - minimum) / (maximum - minimum))
+        }
+    }
+
+    private func commit(_ proposed: Double) -> Double {
+        let snapped = minimum + ((proposed - minimum) / step).rounded() * step
+        let clamped = min(maximum, max(minimum, snapped))
+        onChange(clamped)
+        return clamped
+    }
+
+    private static let thumb = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { context in
+        UIColor.white.setFill()
+        context.cgContext.fillEllipse(in: CGRect(x: 1, y: 1, width: 18, height: 18))
+        UIColor.black.withAlphaComponent(0.22).setStroke()
+        context.cgContext.setLineWidth(1)
+        context.cgContext.strokeEllipse(in: CGRect(x: 1.5, y: 1.5, width: 17, height: 17))
+    }
+
+    final class Track: UISlider {
+        var onChange: (Double) -> Double = { $0 }
+        var onAdjust: (Double) -> Void = { _ in }
+
+        override func trackRect(forBounds bounds: CGRect) -> CGRect {
+            let track = super.trackRect(forBounds: bounds)
+            return CGRect(x: track.minX, y: bounds.midY - 2, width: track.width, height: 4)
+        }
+
+        @objc func changed() {
+            _ = onChange(Double(value))
+        }
+
+        override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+            super.endTracking(touch, with: event)
+            value = Float(onChange(Double(value)))
+        }
+
+        override func accessibilityIncrement() { onAdjust(1) }
+        override func accessibilityDecrement() { onAdjust(-1) }
     }
 }
 
@@ -168,6 +258,7 @@ struct InteractiveUIQuizAnswers: Equatable {
 private struct InteractiveUIQuiz: View {
     let node: InteractiveUINode
     @State private var answers = InteractiveUIQuizAnswers()
+    @Environment(\.accentGlyph) private var glyph
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -219,9 +310,10 @@ private struct InteractiveUIQuiz: View {
                 Button {
                     answers.submitted = true
                 } label: {
-                    Text(verbatim: node.text("submit")).frame(maxWidth: .infinity, minHeight: 32)
+                    Text(verbatim: node.text("submit")).foregroundStyle(glyph).frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
+                .toneFill()
                 .disabled(!answers.isComplete(node))
             }
         }
@@ -244,13 +336,13 @@ func interactiveUINumber(_ value: Double) -> String {
     value.formatted(.number.precision(.fractionLength(0...2)))
 }
 
-func interactiveUIColor(_ tone: String, fallback: Color = .accentColor) -> Color {
+func interactiveUIColor(_ tone: String, accent: Color, fallback: Color? = nil) -> Color {
     switch tone {
-    case "accent": .accentColor
+    case "accent": accent
     case "positive": .green
     case "caution": .orange
     case "neutral": .secondary
-    default: fallback
+    default: fallback ?? accent
     }
 }
 

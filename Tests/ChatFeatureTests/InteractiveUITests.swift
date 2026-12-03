@@ -45,6 +45,22 @@ struct InteractiveUITests {
         #expect(await InteractiveUICompiler.shared.compile("<UI version=\"3\"><Media ref=\"https://example.test/a\" /></UI>", closed: true) == nil)
     }
 
+    @MainActor
+    @Test func streamedUpdatesKeepAdjustedBindingsAndResetTheirValues() throws {
+        let initial = InteractiveUIState(defaults: ["tokens": 160], previous: nil)
+        let tokens = try #require(initial.bindings["tokens"])
+        tokens.current = 250
+
+        let streamed = InteractiveUIState(defaults: ["tokens": 160, "cache": 80], previous: initial)
+        #expect(streamed.bindings["tokens"] === tokens)
+        #expect(streamed.value("tokens") == 250)
+        #expect(streamed.value("cache") == 80)
+
+        streamed.reset()
+        #expect(tokens.current == 160)
+        #expect(streamed.value("cache") == 80)
+    }
+
     @Test func quizIsAtomicAndGradesSelectedOptions() async throws {
         let open = """
             <UI version="3"><Heading text="First" />

@@ -66,8 +66,8 @@ struct OKLCHTests {
         #expect(ColorTone.RGB(red: 0, green: 1, blue: 0).hueAngle == 120)
         #expect(ColorTone.RGB(red: 0, green: 0, blue: 1).hueAngle == 240)
         #expect(ColorTone.RGB(red: 0.5, green: 0.5, blue: 0.5).hueAngle == 0)
-        #expect(abs((ColorTone.emerald.accentHueAngle ?? 0) - 113) < 1.5)
-        #expect(abs((ColorTone.orange.accentHueAngle ?? 0) - 25) < 1.5)
+        #expect(abs((ColorTone.emerald.accentHueAngle ?? 0) - 164) < 1.5)
+        #expect(abs((ColorTone.orange.accentHueAngle ?? 0) - 17) < 1.5)
         #expect(ColorTone.neutral.accentHueAngle == nil)
     }
 

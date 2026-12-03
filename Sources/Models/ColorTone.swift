@@ -2,9 +2,7 @@ import Foundation
 
 /// `settings.colorTone` (the desktop's `ColorToneSchema`): the accent the whole app is painted in. The column is
 /// plain text on the desktop, so anything it does not know, or no value at all, reads as `neutral`, as there.
-/// The phone stores the same values and paints each in a colour of its own choosing (`fill`, `ink`, `surface`):
-/// softer and lighter than the system's standard colours, after the reference the owner picked. Neutral is the
-/// desktop's own default, shadcn's black and white.
+/// The action, ink and bubble tokens mirror the desktop palette in globals.css.
 public enum ColorTone: String, CaseIterable, Sendable, Identifiable {
     case neutral, emerald, blue, violet, rose, orange, yellow
 
@@ -16,20 +14,6 @@ public enum ColorTone: String, CaseIterable, Sendable, Identifiable {
 
     public enum Scheme: Sendable {
         case light, dark
-    }
-
-    /// The tone's colour as it was sampled from the reference (ChatGPT's accent colours, sRGB): softer and lighter
-    /// than a system colour. `nil` for neutral, which has no colour: it is black and white (`Neutral`).
-    public var reference: RGB? {
-        switch self {
-        case .neutral: nil
-        case .emerald: RGB(hex: 0x6CB362)
-        case .blue: RGB(hex: 0x5480F0)
-        case .violet: RGB(hex: 0x8553E7)
-        case .rose: RGB(hex: 0xE17EAD)
-        case .orange: RGB(hex: 0xDE8344)
-        case .yellow: RGB(hex: 0xEDC859)
-        }
     }
 
     /// Neutral, as the desktop paints its default: the base tokens of its stylesheet (`:root` and `.dark` in
@@ -54,24 +38,29 @@ public enum ColorTone: String, CaseIterable, Sendable, Identifiable {
     /// The gamut the tones are drawn in: the phone's.
     public static let gamut = OKLCH.Gamut.displayP3
 
-    /// What a dark page asks of a fill, chosen by eye: a touch lighter so it does not sink into black, a little
-    /// less colourful so it does not glow.
-    static let darkFillLift = 0.025
-    static let darkFillChroma = 0.92
-
-    /// The colour of a surface or a shape in the tone — the send button, a selected chip, a bar, a swatch. It is
-    /// the reference in light. Not for text: yellow on white is 1.6:1 (see `ink`).
+    /// The desktop's solid actions keep the same fill across appearances.
     public func fill(_ scheme: Scheme) -> OKLCH {
-        guard let reference else { return Neutral.primary(scheme) }
-        let color = OKLCH(reference)
-        switch scheme {
-        case .light:
-            return color
-        case .dark:
-            return OKLCH(
-                lightness: min(color.lightness + Self.darkFillLift, 1), chroma: color.chroma * Self.darkFillChroma,
-                hue: color.hue
-            ).mapped(into: Self.gamut)
+        switch self {
+        case .neutral: Neutral.primary(scheme)
+        case .emerald: OKLCH(lightness: 0.432, chroma: 0.095, hue: 166.913)
+        case .blue: OKLCH(lightness: 0.424, chroma: 0.199, hue: 265.638)
+        case .violet: OKLCH(lightness: 0.432, chroma: 0.232, hue: 292.759)
+        case .rose: OKLCH(lightness: 0.455, chroma: 0.188, hue: 13.697)
+        case .orange: OKLCH(lightness: 0.470, chroma: 0.157, hue: 37.304)
+        case .yellow: OKLCH(lightness: 0.476, chroma: 0.114, hue: 61.907)
+        }
+    }
+
+    private func baseInk(_ scheme: Scheme) -> OKLCH {
+        switch (self, scheme) {
+        case (.emerald, .dark): OKLCH(lightness: 0.696, chroma: 0.170, hue: 162.480)
+        case (.blue, .dark): OKLCH(lightness: 0.707, chroma: 0.165, hue: 254.624)
+        case (.violet, .dark): OKLCH(lightness: 0.702, chroma: 0.183, hue: 293.541)
+        case (.rose, .dark): OKLCH(lightness: 0.712, chroma: 0.194, hue: 13.428)
+        case (.orange, .dark): OKLCH(lightness: 0.750, chroma: 0.183, hue: 55.934)
+        case (.yellow, .dark): OKLCH(lightness: 0.852, chroma: 0.199, hue: 91.936)
+        case (.yellow, .light): OKLCH(lightness: 0.421, chroma: 0.095, hue: 57.708)
+        default: fill(scheme)
         }
     }
 
@@ -87,40 +76,45 @@ public enum ColorTone: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    /// The colour of text and glyphs in the tone — a link, "+8 more", a card's icon: the fill's hue, as dark (on a
-    /// light page) or as light (on a dark one) as it takes to read there. Neutral's fill is text already.
+    /// The desktop ink, adjusted only if iOS's page colors or Increase Contrast require it.
     public func ink(_ scheme: Scheme, increasedContrast: Bool = false) -> OKLCH {
-        fill(scheme).readable(
+        baseInk(scheme).readable(
             on: Self.pageLuminances(scheme), minimum: Self.inkContrast(increased: increasedContrast), in: Self.gamut)
     }
 
-    /// Colored actions use white glyphs in dark mode. Light mode chooses by contrast; neutral
-    /// keeps the desktop's black-and-white inversion (`--primary-foreground`). sRGB.
     public func glyph(_ scheme: Scheme) -> RGB {
-        guard reference != nil else { return Neutral.primaryForeground(scheme).components(in: .sRGB) }
-        if scheme == .dark { return .white }
-        return Self.glyphIsWhite(on: fill(scheme).components(in: .sRGB)) ? .white : .black
+        self == .neutral ? Neutral.primaryForeground(scheme).components(in: .sRGB) : .white
     }
 
-    /// How much of the fill is in the bubble's surface, the rest being the page: chosen by eye.
-    public static func surfaceShare(_ scheme: Scheme) -> Double {
-        switch scheme {
-        case .light: 0.14
-        case .dark: 0.22
+    /// Match the desktop's OKLab mix of the action fill in light and the accent ink in dark.
+    public func surface(_ scheme: Scheme) -> RGB {
+        guard self != .neutral else { return Neutral.secondary(scheme).components(in: .sRGB) }
+        let dark = scheme == .dark
+        let color = dark ? baseInk(.dark) : fill(.light)
+        let share = dark ? 0.30 : 0.23
+        let backgroundLightness = dark ? 0.145 : 1.0
+        return OKLCH(
+            lightness: backgroundLightness * (1 - share) + color.lightness * share,
+            chroma: color.chroma * share, hue: color.hue
+        ).components(in: .sRGB)
+    }
+
+    /// The original swatches are still used for the map's independent day palette.
+    public var reference: RGB? {
+        switch self {
+        case .neutral: nil
+        case .emerald: RGB(hex: 0x6CB362)
+        case .blue: RGB(hex: 0x5480F0)
+        case .violet: RGB(hex: 0x8553E7)
+        case .rose: RGB(hex: 0xE17EAD)
+        case .orange: RGB(hex: 0xDE8344)
+        case .yellow: RGB(hex: 0xEDC859)
         }
     }
 
-    /// A quiet surface with the tone in it, for what the user wrote: the fill mixed far toward the page (white, or
-    /// black), as a thin wash of it would look. Neutral's is the desktop's grey (`--secondary`). sRGB.
-    public func surface(_ scheme: Scheme) -> RGB {
-        guard reference != nil else { return Neutral.secondary(scheme).components(in: .sRGB) }
-        let page: RGB = scheme == .light ? .white : .black
-        return page.mixed(with: fill(scheme).components(in: .sRGB), share: Self.surfaceShare(scheme))
-    }
-
-    /// The hue angle (HSB) of the fill, for telling other colours apart from it; none for neutral, which is a grey.
+    /// The fill's HSB hue, for distinguishing nearby palette colors.
     public var accentHueAngle: Double? {
-        reference?.hueAngle
+        self == .neutral ? nil : fill(.light).components(in: .sRGB).hueAngle
     }
 
     /// sRGB components, gamma-encoded, each 0…1.
