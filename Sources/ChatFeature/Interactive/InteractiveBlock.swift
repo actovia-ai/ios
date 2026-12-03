@@ -249,7 +249,7 @@ struct InteractiveFence: Equatable, Sendable {
 
     /// A line that opens or closes a fence: up to three spaces, then three or more backticks or tildes. After backticks
     /// no backtick may follow (CommonMark): a line like ```` ```npm i``` ```` is inline code, not a fence.
-    private static func fenceRun(_ line: [UInt16]) -> (unit: UInt16, length: Int, rest: ArraySlice<UInt16>)? {
+    static func fenceRun(_ line: [UInt16]) -> (unit: UInt16, length: Int, rest: ArraySlice<UInt16>)? {
         var start = 0
         while start < 3, start < line.count, line[start] == UInt16(UInt8(ascii: " ")) { start += 1 }
         guard start < line.count, line[start] == tick || line[start] == tilde else { return nil }

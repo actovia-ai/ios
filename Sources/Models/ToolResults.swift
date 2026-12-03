@@ -389,6 +389,7 @@ public struct WebSearchMedia: JSONValueDecodable {
     public let url: String
     public let sourceUrl: String
     public let thumbnailUrl: String?
+    public let mediaRef: String?
     public let source: String?
     public let width: Int?
     public let height: Int?
@@ -407,6 +408,7 @@ public struct WebSearchMedia: JSONValueDecodable {
         title = fields.string("title") ?? ""
         sourceUrl = fields.string("sourceUrl") ?? ""
         thumbnailUrl = fields.nonEmpty("thumbnailUrl")
+        mediaRef = fields.nonEmpty("mediaRef")
         source = fields.nonEmpty("source")
         width = fields.int("width")
         height = fields.int("height")

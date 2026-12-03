@@ -196,6 +196,7 @@ struct ChatStreamManagerTests {
         let body = try #require(StreamingMockURLProtocol.lastBody)
         #expect(body["messages"] == nil)
         #expect(body["protocol"] == .number(2))
+        #expect(body["interactiveUI"] == .number(3))
         guard case .object(let message)? = body["message"] else {
             Issue.record("no message")
             return

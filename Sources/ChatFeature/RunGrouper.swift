@@ -171,9 +171,10 @@ public enum RunGrouper {
                         $0.status = .succeeded
                         $0.results = results
                     }
-                    // A search's pictures go where it was made; its sources are the timeline's.
-                    let gallery = SearchGallery(
-                        media: results.flatMap { $0.media.compactMap(WebSearchMedia.init(json:)) }, excluding: shownMedia)
+                    // New results are placed by Media nodes in the answer. Older searches still get their galleries.
+                    let legacyMedia = results.flatMap { $0.media.compactMap(WebSearchMedia.init(json:)) }
+                        .filter { $0.mediaRef == nil }
+                    let gallery = SearchGallery(media: legacyMedia, excluding: shownMedia)
                     if !gallery.isEmpty {
                         layout.media(.init(callId: message.toolCallId ?? message.id, gallery: gallery))
                         shownMedia.formUnion(gallery.shownKeys)

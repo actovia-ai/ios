@@ -1,0 +1,179 @@
+import Foundation
+import JavaScriptCore
+import MarkdownKit
+import Models
+import SwiftUI
+
+struct InteractiveUIDocument: Decodable, Equatable, Sendable {
+    let nodes: [InteractiveUINode]
+    let defaults: [String: Double]
+}
+
+struct InteractiveUINode: Decodable, Equatable, Sendable {
+    enum Kind: String, Decodable, Sendable {
+        case card = "Card", stack = "Stack", row = "Row", grid = "Grid"
+        case heading = "Heading", text = "Text", divider = "Divider", media = "Media"
+        case slider = "Slider", metric = "Metric", button = "Button"
+        case quiz = "Quiz", question = "Question", option = "Option"
+        case barChart = "BarChart", lineChart = "LineChart", point = "Point"
+        case diagram = "Diagram", rect = "Rect", line = "Line", circle = "Circle", path = "Path", label = "Label"
+    }
+
+    let type: Kind
+    let props: [String: JSONValue]
+    let children: [InteractiveUINode]
+
+    func text(_ key: String) -> String { props[key]?.stringValue ?? "" }
+    func number(_ key: String) -> Double { props[key]?.numberValue ?? 0 }
+
+    func value(in state: [String: Double]) -> Double? {
+        let value = Self.evaluate(props["value"], in: state)
+        return value.isFinite && abs(value) <= 9_007_199_254_740_991 ? value : nil
+    }
+
+    private static func evaluate(_ expression: JSONValue?, in state: [String: Double]) -> Double {
+        guard case .object(let fields) = expression else { return .nan }
+        if let value = fields["number"]?.numberValue { return value }
+        if let name = fields["variable"]?.stringValue { return state[name] ?? .nan }
+        let left = evaluate(fields["left"], in: state)
+        let right = evaluate(fields["right"], in: state)
+        switch fields["operator"]?.stringValue {
+        case "+": return left + right
+        case "-": return left - right
+        case "*": return left * right
+        case "/": return left / right
+        default: return .nan
+        }
+    }
+}
+
+/// The JS runtime loads only the bundled protocol compiler. Source text is passed as data, and the validated
+/// result is decoded into value types before returning to SwiftUI.
+actor InteractiveUICompiler {
+    static let shared = InteractiveUICompiler()
+    private final class Marker {}
+
+    private lazy var context: JSContext? = {
+        let loaders = [Bundle.main, Bundle(for: Marker.self)]
+        for loader in loaders {
+            let packaged = loader.url(forResource: "ActoviaIos_ChatFeature", withExtension: "bundle")
+                .flatMap(Bundle.init(url:))
+            for bundle in [packaged, loader].compactMap({ $0 }) {
+                guard let url = bundle.url(forResource: "InteractiveUICompiler", withExtension: "js"),
+                    let source = try? String(contentsOf: url, encoding: .utf8),
+                    let context = JSContext()
+                else { continue }
+                context.evaluateScript(source, withSourceURL: url)
+                if context.exception == nil { return context }
+            }
+        }
+        return nil
+    }()
+
+    func compile(_ source: String, closed: Bool) -> InteractiveUIDocument? {
+        guard !Task.isCancelled, source.utf16.count <= 24_000, let context else { return nil }
+        let result = context.objectForKeyedSubscript("compileActoviaUI")?.call(withArguments: [source, closed])
+        defer { context.exception = nil }
+        guard context.exception == nil, let result, result.isString, let json = result.toString() else { return nil }
+        return try? JSONDecoder().decode(InteractiveUIDocument.self, from: Data(json.utf8))
+    }
+}
+
+@MainActor
+final class InteractiveUICitations {
+    let values: [MarkdownCitation]
+    let onTap: (Int) -> Void
+
+    init(_ values: [MarkdownCitation], onTap: @escaping (Int) -> Void) {
+        self.values = values
+        self.onTap = onTap
+    }
+}
+
+enum InteractiveUIFences {
+    static let language = "actovia-ui"
+    static let closedLanguage = language + "\u{E000}"
+    static let liveLanguage = language + "\u{E001}"
+
+    /// Marks each left-margin fence for the Markdown hook, leaving ordinary code and settled incomplete fences alone.
+    /// CommonMark still owns placement and block identity. The marker carries the actual closure state past tail healing.
+    static func marked(_ source: String, streaming: Bool) -> String {
+        guard source.contains("```actovia-ui") else { return source }
+        var lines = JSText.unixLines(source).split(separator: JSText.lf, omittingEmptySubsequences: false).map(Array.init)
+        var open: (unit: UInt16, length: Int, markupLine: Int?)?
+        let opening = Array(("```" + language).utf16)
+        for index in lines.indices {
+            let line = lines[index]
+            guard let run = InteractiveFence.fenceRun(line) else { continue }
+            if let current = open {
+                if run.unit == current.unit, run.length >= current.length, JSText.isFenceBlank(run.rest) {
+                    if let start = current.markupLine {
+                        lines[start] = Array(("```" + closedLanguage).utf16)
+                    }
+                    open = nil
+                }
+                continue
+            }
+            let markup = JSText.trimmingFenceBlanks(line[...]).elementsEqual(opening)
+            open = (run.unit, run.length, markup ? index : nil)
+        }
+        if streaming, let start = open?.markupLine {
+            lines[start] = Array(("```" + liveLanguage).utf16)
+        }
+        return JSText.string(Array(lines.joined(separator: [JSText.lf])))
+    }
+
+    @MainActor
+    static func renderer(
+        in source: String, other: MarkdownFencedBlocks?, media: InteractiveUIMediaIndex,
+        citations: [MarkdownCitation], onCitationTap: @escaping (Int) -> Void
+    ) -> MarkdownFencedBlocks? {
+        guard source.contains(closedLanguage) || source.contains(liveLanguage) else { return other }
+        let citationRouting = InteractiveUICitations(citations, onTap: onCitationTap)
+        return MarkdownFencedBlocks(languages: (other?.languages ?? []).union([closedLanguage, liveLanguage])) {
+            language, code in
+            guard language == closedLanguage || language == liveLanguage else {
+                return other?.view(language: language, code: code)
+            }
+            return AnyView(
+                InteractiveUIBlock(
+                    code: code, closed: language == closedLanguage, media: media, citations: citationRouting))
+        }
+    }
+}
+
+struct InteractiveUIBlock: View {
+    let code: String
+    let closed: Bool
+    let media: InteractiveUIMediaIndex
+    let citations: InteractiveUICitations
+
+    private struct Input: Equatable {
+        let code: String
+        let closed: Bool
+    }
+
+    @State private var document: InteractiveUIDocument?
+    @State private var completedInput: Input?
+    @State private var changedValues: [String: Double] = [:]
+
+    var body: some View {
+        let input = Input(code: code, closed: closed)
+        VStack(alignment: .leading, spacing: 0) {
+            if let document {
+                let values = document.defaults.merging(changedValues) { _, changed in changed }
+                InteractiveUINodes(
+                    nodes: document.nodes, values: values, media: media, citations: citations,
+                    setValue: { changedValues[$0] = $1 }, reset: { changedValues = [:] })
+            } else if closed && completedInput == input {
+                MarkdownCodeBlockView(language: InteractiveUIFences.language, code: code)
+            }
+        }
+        .task(id: input) {
+            let result = await InteractiveUICompiler.shared.compile(input.code, closed: input.closed)
+            guard !Task.isCancelled else { return }
+            document = result
+            completedInput = input
+        }
+    }
+}

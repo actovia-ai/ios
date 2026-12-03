@@ -329,11 +329,13 @@ public actor ChatStreamManager {
             /// Left out when off: a nil optional is not encoded.
             let reasoningEffort: String?
             let `protocol`: Int
+            let interactiveUI: Int?
         }
         request.httpBody = try? JSONEncoder().encode(
             Body(
                 id: chatId, message: messages.last, advancedTools: options.advancedTools,
-                reasoningEffort: options.wireReasoningEffort, protocol: 2))
+                reasoningEffort: options.wireReasoningEffort, protocol: 2,
+                interactiveUI: options.deepResearch ? nil : 3))
         return request
     }
 }

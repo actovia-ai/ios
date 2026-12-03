@@ -314,18 +314,27 @@ extension AssistantTurnView {
             isAnswerable: answerable && InteractiveRendering.isAnswerable(turn), drafts: drafts,
             pictures: pictures,
             sendAnswer: sendAnswer)
+        let markupMedia = InteractiveUIMediaIndex(turn.foot.searchMedia)
         ForEach(blocks) { block in
             switch block {
             case .text(let text):
                 // A long press on the answer's text selects a word of it, as in any text; the whole answer is
                 // the action row's Copy.
                 let holdsBlock = text.id == placedId
+                let isArriving = text.id == streaming
+                let source = holdsBlock ? placed?.text ?? text.text : text.text
+                let markup = InteractiveUIFences.marked(source, streaming: isArriving)
+                let onCitationTap = Self.citationTap(turnId: turn.id, showSources: showSources)
                 MarkdownView(
-                    text: holdsBlock ? placed?.text ?? text.text : text.text, citations: citations,
-                    isStreaming: text.id == streaming,
-                    onCitationTap: Self.citationTap(turnId: turn.id, showSources: showSources)
+                    text: markup, citations: citations, isStreaming: isArriving, onCitationTap: onCitationTap
                 )
-                .environment(\.markdownFencedBlocks, holdsBlock ? fenced : nil)
+                .environment(
+                    \.markdownFencedBlocks,
+                    InteractiveUIFences.renderer(
+                        in: markup, other: holdsBlock ? fenced : nil, media: markupMedia,
+                        citations: citations, onCitationTap: onCitationTap
+                    )
+                )
             case .card(let card):
                 ToolCardView(card: card)
             case .media(let media):

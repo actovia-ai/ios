@@ -15,7 +15,24 @@ extension MessageGalleryFixtures {
     static let stockSource =
         #"{"symbol":"NASDAQ:AAPL","note":"Flat on the day after yesterday's 3% rise; the earnings call is tomorrow."}"#
 
+    static let markupSample = """
+        Three fictional steel samples tested in the same conditions.
+
+        ```actovia-ui
+        <UI version="3"><Card><BarChart label="Tensile strength" suffix=" MPa"><Point label="Sample A" value="430" /><Point label="Sample B" value="510" /><Point label="Sample C" value="620" /></BarChart></Card></UI>
+        ```
+
+        Now try a question about Japanese transitive and intransitive verbs.
+
+        ```actovia-ui
+        <UI version="3"><Quiz title="Japanese practice" submit="Check answer" retry="Try again" progress="Answered" score="Score" correct="Correct" incorrect="Review"><Question text="I turned the light off." explanation="消す takes the object marker を."><Option text="電気が消えました。" /><Option text="電気を消しました。" correct="true" /></Question></Quiz></UI>
+        ```
+        """
+
     static let interactiveRuns: [Run] = [
+        Run(
+            title: "Interactive UI: chart and quiz",
+            json: interactiveRun(id: "markup1", question: "Show the steel comparison and a Japanese quiz.", reply: markupSample)),
         Run(
             title: "A questionnaire in the answer",
             json: interactiveRun(
@@ -42,7 +59,7 @@ extension MessageGalleryFixtures {
     ]
 
     /// The interactive runs' names, in their order at the end of `runs`.
-    static let interactiveNames = ["ask", "confirm", "answered", "steps", "entity", "stock"]
+    static let interactiveNames = ["markup", "ask", "confirm", "answered", "steps", "entity", "stock"]
 
     /// The run index a `-MessageGallerySection` name stands for.
     static func namedSection(_ name: String) -> Int? {

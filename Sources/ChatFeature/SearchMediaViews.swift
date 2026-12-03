@@ -100,6 +100,7 @@ struct SearchThumbnail: View {
     let title: String
     var moreCount: Int?
     var cornerRadius: CGFloat = 12
+    var fit: ContentMode = .fill
     /// False where a tap does something else (a video card opens its page): a thumbnail outside the trusted set then
     /// stays a plain tile, never offering a load it cannot give.
     var offersTapToLoad = true
@@ -150,7 +151,7 @@ struct SearchThumbnail: View {
                 if let shown {
                     Image(uiImage: shown)
                         .resizable()
-                        .scaledToFill()
+                        .aspectRatio(contentMode: fit)
                         .transition(.opacity)
                 } else {
                     placeholder

@@ -9,9 +9,14 @@ enum MarkdownBlockShape {
     static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 }
 
-struct MarkdownCodeBlockView: View {
+public struct MarkdownCodeBlockView: View {
     let language: String?
     let code: String
+
+    public init(language: String?, code: String) {
+        self.language = language
+        self.code = code
+    }
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var copied = false
@@ -54,7 +59,7 @@ struct MarkdownCodeBlockView: View {
         return AttributedString(code)
     }
 
-    var body: some View {
+    public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 // The desktop's strip: a code glyph and the language as its makers spell it, at the subheadline
