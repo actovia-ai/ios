@@ -1,4 +1,5 @@
 import Models
+import SwiftUI
 import Testing
 
 @testable import ChatFeature
@@ -43,6 +44,38 @@ struct InteractiveUITests {
         #expect(document.nodes.last?.value(in: ["x": 35]) == 71)
         #expect(await InteractiveUICompiler.shared.compile("<UI version=\"3\"><script /></UI>", closed: true) == nil)
         #expect(await InteractiveUICompiler.shared.compile("<UI version=\"3\"><Media ref=\"https://example.test/a\" /></UI>", closed: true) == nil)
+    }
+
+    @Test func versionFourDecodesNamedIconsAndKeepsVersionThreeStrict() async throws {
+        let source = #"<UI version="4"><Row><Icon name="plane" tone="accent" /><Heading text="Departures" /><Icon name="check" label="Confirmed" /></Row></UI>"#
+        let result = await InteractiveUICompiler.shared.compile(source, closed: true)
+        let icons = try #require(result?.nodes.first?.children.filter { $0.type == .icon })
+        #expect(icons.map { $0.text("name") } == ["plane", "check"])
+        #expect(icons.map { $0.text("label") } == ["", "Confirmed"])
+        let older = source.replacingOccurrences(of: #"version="4""#, with: #"version="3""#)
+        #expect(await InteractiveUICompiler.shared.compile(older, closed: true) == nil)
+    }
+
+    @MainActor
+    @Test func versionFiveDecodesAndRendersChartSeriesWithLiveValues() async throws {
+        let source = """
+            <UI version="5">
+              <Slider label="Input" bind="x" min="0" max="100" step="1" default="20" />
+              <BarChart label="Weekly volume">
+                <Series label="Planned"><Point label="Week 1" value="x * 2" /></Series>
+                <Series label="Actual"><Point label="Week 1" value="23" /></Series>
+              </BarChart>
+            </UI>
+            """
+        let result = await InteractiveUICompiler.shared.compile(source, closed: true)
+        let chart = try #require(result?.nodes.last)
+        #expect(chart.children.map(\.type) == [.series, .series])
+        #expect(chart.children.first?.children.first?.value(in: ["x": 30]) == 60)
+        let values = InteractiveUIState(defaults: ["x": 30], previous: nil)
+        let renderer = ImageRenderer(content: InteractiveUIChart(node: chart, values: values).frame(width: 260))
+        #expect(renderer.uiImage?.size.width == 260)
+        let older = source.replacingOccurrences(of: #"version="5""#, with: #"version="4""#)
+        #expect(await InteractiveUICompiler.shared.compile(older, closed: true) == nil)
     }
 
     @MainActor

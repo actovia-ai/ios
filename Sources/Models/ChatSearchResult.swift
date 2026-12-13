@@ -22,12 +22,14 @@ public struct ChatSearchResult: Decodable, Equatable, Sendable, Identifiable {
 public struct ChatSearchSnippet: Decodable, Equatable, Sendable, Identifiable {
     public var id: String { messageId }
     public var messageId: String
+    public var runId: String?
     public var role: String
     public var text: String
     public var createdAt: String
 
-    public init(messageId: String, role: String, text: String, createdAt: String) {
+    public init(messageId: String, role: String, text: String, createdAt: String, runId: String? = nil) {
         self.messageId = messageId
+        self.runId = runId
         self.role = role
         self.text = text
         self.createdAt = createdAt

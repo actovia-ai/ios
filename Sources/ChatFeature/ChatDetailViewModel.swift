@@ -9,7 +9,10 @@ import os
 public final class ChatDetailViewModel {
     public let chatId: String
     public private(set) var messages: [ChatMessage] = [] {
-        didSet { if !isApplyingPreparedTranscript { regroup() } }
+        didSet {
+            transcriptRevision &+= 1
+            if !isApplyingPreparedTranscript { regroup() }
+        }
     }
     /// The sources of the runs not loaded yet (the chat opens on its newest page): citations in loaded runs resolve.
     private var olderSources: [CitationSource] = [] {
@@ -25,6 +28,7 @@ public final class ChatDetailViewModel {
     private(set) var interactiveAnswers: [String: InteractiveAnswered] = [:]
     @ObservationIgnored private var segmentCache = RunGrouper.Cache()
     @ObservationIgnored private var isApplyingPreparedTranscript = false
+    @ObservationIgnored private var transcriptRevision = 0
     private static let historySignposter = OSSignposter(
         subsystem: "app.yancey.actovia.ios", category: "Chat History")
 
@@ -53,16 +57,22 @@ public final class ChatDetailViewModel {
         interactiveAnswers = InteractiveRendering.answers(in: next)
     }
 
+    private nonisolated static func groupTranscript(
+        messages: [ChatMessage], base: [CitationSource], previousCache: RunGrouper.Cache
+    ) -> PreparedTranscript {
+        var cache = previousCache
+        let segments = RunGrouper.group(messages, base: base, cache: &cache)
+        return PreparedTranscript(
+            cache: cache, segments: segments, answers: InteractiveRendering.answers(in: segments))
+    }
+
     /// Groups a history snapshot away from the main actor. Cache hits avoid rebuilding turns, but grouping still walks
     /// every loaded message; doing that during a sidebar transition or a top-page load can block scrolling.
     private func prepareTranscript(messages: [ChatMessage], base: [CitationSource]) async -> PreparedTranscript {
         let previousCache = segmentCache
         let interval = Self.historySignposter.beginInterval("Group history transcript")
         let prepared = await Task.detached(priority: .userInitiated) {
-            var cache = previousCache
-            let segments = RunGrouper.group(messages, base: base, cache: &cache)
-            return PreparedTranscript(
-                cache: cache, segments: segments, answers: InteractiveRendering.answers(in: segments))
+            Self.groupTranscript(messages: messages, base: base, previousCache: previousCache)
         }.value
         Self.historySignposter.endInterval("Group history transcript", interval)
         return prepared
@@ -499,34 +509,65 @@ public final class ChatDetailViewModel {
         hasLoadedHistory = true
     }
 
+    /// A search result can lie behind the newest page. Ask for the whole range back through its run
+    /// in one request and preserve the already loaded turns. Older servers or result shapes can page by cursor.
+    func loadSearchTarget(_ target: ChatSearchTarget) async -> String? {
+        if let match = target.segmentID(in: segments) { return match }
+        if let runId = target.runId { await loadOlder(through: runId) }
+        while !Task.isCancelled {
+            if let match = target.segmentID(in: segments) { return match }
+            guard let cursor = olderCursor, hasOlder, !isLoadingOlder else { break }
+            await loadOlder(through: nil, reportsErrors: false)
+            if olderCursor == cursor { break }
+        }
+        return nil
+    }
+
     /// The page before the first run shown, put in above it. Does nothing while one loads or when there is none; a
     /// failure is shown like any other, and the next scroll to the top tries again.
     public func loadOlder() async {
-        guard hasOlder, let cursor = olderCursor, !isLoadingOlder else { return }
+        await loadOlder(through: nil)
+    }
+
+    private func loadOlder(through runId: String?, reportsErrors: Bool = true) async {
+        guard !Task.isCancelled, hasOlder, let cursor = olderCursor, !isLoadingOlder else { return }
         isLoadingOlder = true
         defer { isLoadingOlder = false }
         do {
-            let page: ChatHistoryPage = try await apiClient.get(
-                "/api/v1/chat/\(chatId)/page", query: [URLQueryItem(name: "before", value: cursor)])
+            var query = [URLQueryItem(name: "before", value: cursor)]
+            if let runId { query.append(URLQueryItem(name: "through", value: runId)) }
+            let page: ChatHistoryPage = try await apiClient.get("/api/v1/chat/\(chatId)/page", query: query)
             guard olderCursor == cursor else { return }  // a reload started over meanwhile
             let converted = await Task.detached(priority: .userInitiated) {
                 ChatHistoryRows.uiMessages(from: page.messages)
             }.value
             guard !Task.isCancelled, olderCursor == cursor else { return }
-            let shown = Set(messages.map(\.id))
-            let older = converted.filter { !shown.contains($0.id) }
-            let combined = older + messages
-            let base = page.olderSources(loadedRuns: Set(combined.map { $0.runId ?? $0.id }))
-            let prepared = await prepareTranscript(messages: combined, base: base)
+
+            func mergePage() -> (messages: [ChatMessage], base: [CitationSource]) {
+                let shown = Set(messages.map(\.id))
+                let combined = converted.filter { !shown.contains($0.id) } + messages
+                let base = page.olderSources(loadedRuns: Set(combined.map { $0.runId ?? $0.id }))
+                return (combined, base)
+            }
+            let revision = transcriptRevision
+            var merged = mergePage()
+            var prepared = await prepareTranscript(messages: merged.messages, base: merged.base)
             guard !Task.isCancelled, olderCursor == cursor else { return }
+            if transcriptRevision != revision {
+                // A stream frame or an untruncated row arrived while the older page was grouped.
+                // Reuse that work and merge the current rows before committing without another suspension.
+                merged = mergePage()
+                prepared = Self.groupTranscript(
+                    messages: merged.messages, base: merged.base, previousCache: prepared.cache)
+            }
             hasOlder = page.hasOlder
             olderCursor = page.olderCursor
-            installTranscript(messages: combined, base: base, prepared: prepared)
+            installTranscript(messages: merged.messages, base: merged.base, prepared: prepared)
             if page.messages.contains(where: \.carriesAttemptColumns) { supportsAttempts = true }
             olderPageCount += 1
             fillTruncated(page.messages)
         } catch {
-            guard !isCancellation(error) else { return }
+            guard runId == nil, reportsErrors, !isCancellation(error) else { return }
             errorMessage = error.localizedDescription
             failureCount += 1
         }

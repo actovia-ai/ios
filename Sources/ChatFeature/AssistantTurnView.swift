@@ -36,6 +36,7 @@ struct TranscriptRows: View {
     let liveError: LiveRunError?
     var actions: TranscriptActions = .none
     var interactiveAnswers: [String: InteractiveAnswered]?
+    var searchMatchID: String?
 
     static let typingIndicatorID = "typing"
     static let orphanErrorID = "orphan-error"
@@ -80,6 +81,11 @@ struct TranscriptRows: View {
                         canAnswer: actions.canAnswer, drafts: drafts, sendAnswer: actions.sendAnswer
                     )
                     .equatable()
+                }
+            }
+            .background {
+                if searchMatchID == segment.id {
+                    RoundedRectangle(cornerRadius: 12).fill(.tint.opacity(0.10))
                 }
             }
             .id(segment.id)

@@ -1,3 +1,4 @@
+import Charts
 import OdyKit
 import SwiftUI
 
@@ -6,76 +7,158 @@ struct InteractiveUIChart: View {
     let values: InteractiveUIState
     @Environment(\.toneInk) private var ink
 
-    private struct Point {
+    private struct Point: Identifiable {
+        let id: String
         let label: String
         let value: Double
         let tone: String
     }
 
-    var body: some View {
-        let points = node.children.compactMap { point in
-            point.value(lookup: values.value).map { Point(label: point.text("label"), value: $0, tone: point.text("tone")) }
+    private struct Series: Identifiable {
+        let id: Int
+        let label: String
+        let color: Color
+        let points: [Point]
+
+        var stroke: StrokeStyle {
+            let patterns: [[CGFloat]] = [[], [5, 3], [2, 3], [8, 3], [6, 2, 2, 2], [1, 3]]
+            return StrokeStyle(lineWidth: 2, lineCap: .round, dash: patterns[id])
         }
-        if !points.isEmpty {
-            let low = min(0, points.map(\.value).min() ?? 0)
-            let high = max(node.number("max"), points.map(\.value).max() ?? 0)
-            let span = max(high - low, .leastNonzeroMagnitude)
+    }
+
+    var body: some View {
+        let named = node.children.filter { $0.type == .series }
+        let grouped = !named.isEmpty
+        let series = (grouped ? named : [node]).enumerated().map { index, item in
+            Series(
+                id: index,
+                label: item.text("label"),
+                color: interactiveUIColor(item.text("tone"), accent: ink, fallback: palette[index]),
+                points: item.children.enumerated().compactMap { position, point in
+                    guard let value = point.value(lookup: values.value) else { return nil }
+                    let label = point.text("label")
+                    return Point(id: grouped ? label : String(position), label: label, value: value, tone: point.text("tone"))
+                }
+            )
+        }
+        let allPoints = series.flatMap(\.points)
+        if !allPoints.isEmpty {
+            let domain = chartDomain(allPoints.map(\.value))
             VStack(alignment: .leading, spacing: 10) {
                 Text(verbatim: node.text("label")).font(.headline).accessibilityAddTraits(.isHeader)
-                if node.type == .lineChart {
-                    trend(points, low: low, span: span)
-                }
-                ForEach(Array(points.enumerated()), id: \.offset) { _, point in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(verbatim: point.label).foregroundStyle(.secondary)
-                            Spacer()
-                            Text(verbatim: interactiveUINumber(point.value) + node.text("suffix")).monospacedDigit()
-                        }
-                        .font(.subheadline)
-                        .accessibilityElement(children: .combine)
-                        if node.type == .barChart {
-                            GeometryReader { proxy in
-                                Capsule().fill(.fill.tertiary)
-                                    .overlay(alignment: .leading) {
-                                        Capsule()
-                                            .fill(interactiveUIColor(point.tone, accent: ink, fallback: .secondary))
-                                            .frame(width: proxy.size.width * abs(point.value / span))
-                                            .offset(x: proxy.size.width * (min(0, point.value) - low) / span)
-                                    }
-                            }
-                            .frame(height: 8)
-                            .accessibilityHidden(true)
-                        }
-                    }
+                plot(series, grouped: grouped, domain: domain)
+                    .accessibilityHidden(true)
+                ForEach(series) { item in
+                    readout(item, grouped: grouped)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func trend(_ points: [Point], low: Double, span: Double) -> some View {
-        Canvas { context, size in
-            let width = max(size.width - 8, 1)
-            let height = max(size.height - 8, 1)
-            func y(_ value: Double) -> CGFloat { size.height - 4 - ((value - low) / span) * height }
-            let positions = points.enumerated().map { index, point in
-                CGPoint(
-                    x: 4 + width * (points.count == 1 ? 0.5 : Double(index) / Double(points.count - 1)),
-                    y: y(point.value))
+    private var palette: [Color] { [ink, .teal, .purple, .orange, .blue, .pink] }
+
+    private func chartDomain(_ quantities: [Double]) -> ClosedRange<Double> {
+        let minimum = quantities.min() ?? 0
+        let maximum = quantities.max() ?? 0
+        if node.type == .barChart {
+            let low = min(0, minimum)
+            let high = max(0, maximum, node.number("max"))
+            return low...(high == low ? low + 1 : high)
+        }
+        let spread = maximum - minimum
+        let padding = spread > 0 ? spread * 0.12 : (maximum == 0 ? 1 : abs(maximum) * 0.08)
+        return (minimum - padding)...(maximum + padding)
+    }
+
+    private func plot(_ series: [Series], grouped: Bool, domain: ClosedRange<Double>) -> some View {
+        let isBar = node.type == .barChart
+        let categories = (grouped ? node.children.flatMap(\.children) : node.children).enumerated().map { index, point in
+            let label = point.text("label")
+            return (id: grouped ? label : String(index), label: label)
+        }
+        var seen = Set<String>()
+        let ids = categories.map(\.id).filter { seen.insert($0).inserted }
+        let order = Dictionary(uniqueKeysWithValues: ids.enumerated().map { ($1, $0) })
+        let labels = Dictionary(categories.map { ($0.id, $0.label) }, uniquingKeysWith: { first, _ in first })
+        let tickStep = max(1, Int(ceil(Double(ids.count - 1) / 3)))
+        let ticks = ids.enumerated().filter { $0.offset % tickStep == 0 || $0.offset == ids.count - 1 }.map(\.element)
+        return Chart {
+            if domain.contains(0) {
+                RuleMark(y: .value("Zero", 0))
+                    .foregroundStyle(.secondary.opacity(0.35))
             }
-            context.stroke(Path { line in
-                line.move(to: CGPoint(x: 4, y: y(0)))
-                line.addLine(to: CGPoint(x: size.width - 4, y: y(0)))
-            }, with: .color(.secondary.opacity(0.3)))
-            context.stroke(Path { $0.addLines(positions) }, with: .color(ink), lineWidth: 2)
-            for (position, point) in zip(positions, points) {
-                let dot = CGRect(x: position.x - 3, y: position.y - 3, width: 6, height: 6)
-                context.fill(Path(ellipseIn: dot), with: .color(interactiveUIColor(point.tone, accent: ink, fallback: .secondary)))
+            ForEach(series) { item in
+                ForEach(item.points.sorted { order[$0.id, default: 0] < order[$1.id, default: 0] }) { point in
+                    let color = grouped ? item.color : interactiveUIColor(point.tone, accent: ink)
+                    if isBar {
+                        BarMark(x: .value("Category", point.id), y: .value("Value", point.value))
+                            .position(by: .value("Series", item.id))
+                            .foregroundStyle(color)
+                            .cornerRadius(3)
+                    } else {
+                        LineMark(x: .value("Category", point.id), y: .value("Value", point.value), series: .value("Series", item.id))
+                            .lineStyle(item.stroke)
+                            .foregroundStyle(item.color)
+                        PointMark(x: .value("Category", point.id), y: .value("Value", point.value))
+                            .foregroundStyle(color)
+                            .symbolSize(18)
+                    }
+                }
             }
         }
-        .frame(height: 110)
-        .accessibilityHidden(true)
+        .chartXScale(domain: ids)
+        .chartYScale(domain: domain)
+        .chartYAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) {
+                AxisGridLine()
+                AxisValueLabel(format: FloatingPointFormatStyle<Double>.number.notation(.compactName))
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: ticks) { value in
+                AxisValueLabel {
+                    if let id = value.as(String.self), let label = labels[id] {
+                        Text(verbatim: label.count > 12 ? String(label.prefix(11)) + "…" : label)
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+        .chartLegend(.hidden)
+        .frame(height: 160)
+        .transaction { $0.animation = nil }
+    }
+
+    private func readout(_ item: Series, grouped: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if grouped {
+                HStack(spacing: 6) {
+                    if node.type == .barChart {
+                        RoundedRectangle(cornerRadius: 2).fill(item.color).frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
+                    } else {
+                        Path { line in
+                            line.move(to: CGPoint(x: 1, y: 2))
+                            line.addLine(to: CGPoint(x: 15, y: 2))
+                        }
+                        .stroke(item.color, style: item.stroke)
+                        .frame(width: 16, height: 4)
+                        .accessibilityHidden(true)
+                    }
+                    Text(verbatim: item.label).font(.caption.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                }
+            }
+            ForEach(item.points) { point in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: point.label).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Text(verbatim: interactiveUINumber(point.value) + node.text("suffix")).monospacedDigit()
+                }
+                .font(.subheadline)
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 

@@ -119,6 +119,26 @@ struct TimelineVisibilityTests {
 
 @Suite("Transcript: following the latest message")
 struct TranscriptFollowTests {
+    @Test("a touch pauses size anchoring before dragging without starting pagination")
+    func pausesAnchoringDuringTouch() {
+        var follow = TranscriptFollow()
+        #expect(follow.anchorsToEnd)
+        let jumpedOnTouch = follow.update(phase: .tracking, distance: 0)
+        #expect(!jumpedOnTouch)
+        #expect(!follow.anchorsToEnd)
+        #expect(!follow.isUserScrolling)
+        #expect(follow.userScrollCount == 0)
+        let jumpedOnRelease = follow.update(phase: .idle, distance: 0)
+        #expect(!jumpedOnRelease)
+        #expect(follow.anchorsToEnd)
+
+        _ = follow.update(phase: .tracking, distance: 0)
+        _ = follow.update(phase: .interacting, distance: 25)
+        _ = follow.update(phase: .idle, distance: 25)
+        #expect(!follow.anchorsToEnd)
+        #expect(follow.userScrollCount == 1)
+    }
+
     @Test("history and late layout changes keep following the bottom until the reader scrolls")
     func initialAndFirstDrag() {
         var follow = TranscriptFollow()

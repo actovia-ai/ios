@@ -62,6 +62,8 @@ struct InteractiveUINodes: View {
                 text: node.text("text"), citations: citations.values, isStreaming: false, onCitationTap: citations.onTap
             )
             .environment(\.markdownFencedBlocks, nil)
+        case .icon:
+            InteractiveUIIcon(node: node)
         case .divider:
             Divider()
         case .slider:
@@ -85,7 +87,7 @@ struct InteractiveUINodes: View {
             if let item = media.byRef[node.text("ref")] {
                 InteractiveUIMedia(item: item, node: node)
             }
-        case .question, .option, .point, .rect, .line, .circle, .path, .label:
+        case .question, .option, .series, .point, .rect, .line, .circle, .path, .label:
             EmptyView()
         }
     }
@@ -98,6 +100,46 @@ struct InteractiveUINodes: View {
         }
     }
 
+}
+
+private struct InteractiveUIIcon: View {
+    let node: InteractiveUINode
+    @Environment(\.toneInk) private var ink
+
+    var body: some View {
+        if let symbol = Self.symbols[node.text("name")] {
+            let label = node.text("label")
+            Image(systemName: symbol)
+                .font(size)
+                .foregroundStyle(color)
+                .fixedSize()
+                .accessibilityLabel(Text(verbatim: label))
+                .accessibilityHidden(label.isEmpty)
+        }
+    }
+
+    private var size: Font {
+        switch node.text("size") {
+        case "small": .subheadline
+        case "large": .title2
+        default: .body
+        }
+    }
+
+    private var color: Color {
+        let tone = node.text("tone")
+        return tone == "neutral" ? .primary : interactiveUIColor(tone, accent: ink, fallback: .primary)
+    }
+
+    private static let symbols: [String: String] = [
+        "plane": "airplane", "train": "tram.fill", "hotel": "bed.double", "map-pin": "mappin",
+        "calendar": "calendar", "clock": "clock", "globe": "globe", "check": "checkmark.circle",
+        "alert": "exclamationmark.triangle", "info": "info.circle", "arrow-left": "arrow.left",
+        "arrow-right": "arrow.right", "external-link": "arrow.up.right", "download": "arrow.down.to.line",
+        "link": "link", "mail": "envelope", "database": "cylinder", "chart": "chart.bar",
+        "code": "chevron.left.forwardslash.chevron.right", "book": "book", "wallet": "wallet.pass",
+        "user": "person"
+    ]
 }
 
 private struct InteractiveUIMetric: View {

@@ -33,16 +33,24 @@ enum TranscriptEnd {
 struct TranscriptFollow {
     private(set) var followsEnd = true
     private(set) var isUserScrolling = false
+    private var isTrackingTouch = false
+    private(set) var userScrollCount = 0
+
+    var anchorsToEnd: Bool { followsEnd && !isTrackingTouch }
 
     mutating func resumeFollowing() {
         followsEnd = true
         isUserScrolling = false
     }
 
+    mutating func stopFollowing() { followsEnd = false }
+
     /// Returns true when a user scroll finishes at the end and the position can follow that edge again.
     mutating func update(phase: ScrollPhase, distance: CGFloat) -> Bool {
+        isTrackingTouch = phase == .tracking
         switch phase {
         case .interacting, .decelerating:
+            if !isUserScrolling { userScrollCount += 1 }
             followsEnd = false
             isUserScrolling = true
         case .idle where isUserScrolling:
@@ -77,14 +85,14 @@ struct TranscriptEndButton: View {
 
 extension View {
     /// Tracks whether the transcript's end is in view, and shows `TranscriptEndButton` over the bottom of the
-    /// scroll view while it is not. `isAtEnd` is the caller's, so it can also decide whether to follow a reply.
-    func transcriptEnd(isAtEnd: Binding<Bool>, scrollToEnd: @escaping () -> Void) -> some View {
-        modifier(TranscriptEndModifier(isAtEnd: isAtEnd, scrollToEnd: scrollToEnd))
+    /// scroll view while it is not. Visibility updates are local to the control.
+    func transcriptEnd(scrollToEnd: @escaping () -> Void) -> some View {
+        modifier(TranscriptEndModifier(scrollToEnd: scrollToEnd))
     }
 }
 
 private struct TranscriptEndModifier: ViewModifier {
-    @Binding var isAtEnd: Bool
+    @State private var isAtEnd = true
     let scrollToEnd: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -94,12 +102,14 @@ private struct TranscriptEndModifier: ViewModifier {
                 isAtEnd = atEnd
             }
             .overlay(alignment: .bottom) {
-                if !isAtEnd {
-                    TranscriptEndButton(action: scrollToEnd)
-                        .padding(.bottom, 12)
-                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9)))
+                Group {
+                    if !isAtEnd {
+                        TranscriptEndButton(action: scrollToEnd)
+                            .padding(.bottom, 12)
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.9)))
+                    }
                 }
+                .animation(.easeOut(duration: 0.2), value: isAtEnd)
             }
-            .animation(.easeOut(duration: 0.2), value: isAtEnd)
     }
 }

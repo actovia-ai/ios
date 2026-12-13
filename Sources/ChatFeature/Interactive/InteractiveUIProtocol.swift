@@ -13,9 +13,9 @@ struct InteractiveUINode: Decodable, Equatable, Sendable {
     enum Kind: String, Decodable, Sendable {
         case card = "Card", stack = "Stack", row = "Row", grid = "Grid"
         case heading = "Heading", text = "Text", divider = "Divider", media = "Media"
-        case slider = "Slider", metric = "Metric", button = "Button"
+        case slider = "Slider", metric = "Metric", button = "Button", icon = "Icon"
         case quiz = "Quiz", question = "Question", option = "Option"
-        case barChart = "BarChart", lineChart = "LineChart", point = "Point"
+        case barChart = "BarChart", lineChart = "LineChart", series = "Series", point = "Point"
         case diagram = "Diagram", rect = "Rect", line = "Line", circle = "Circle", path = "Path", label = "Label"
     }
 

@@ -382,8 +382,10 @@ struct ArtifactWebView: UIViewRepresentable {
         coordinator.code = code
         coordinator.artifactId = artifactId
         coordinator.setTheme(Self.theme(colorScheme))
-        coordinator.setLayout(layout)
-        Self.configure(webView, for: layout)
+        if coordinator.layout != layout {
+            coordinator.setLayout(layout)
+            Self.configure(webView, for: layout)
+        }
     }
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {

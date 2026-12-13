@@ -330,12 +330,16 @@ public actor ChatStreamManager {
             let reasoningEffort: String?
             let `protocol`: Int
             let interactiveUI: Int?
+            let interactiveUIIcons: Bool?
+            let interactiveUIChartSeries: Bool?
         }
         request.httpBody = try? JSONEncoder().encode(
             Body(
                 id: chatId, message: messages.last, advancedTools: options.advancedTools,
                 reasoningEffort: options.wireReasoningEffort, protocol: 2,
-                interactiveUI: options.deepResearch ? nil : 3))
+                interactiveUI: options.deepResearch ? nil : 3,
+                interactiveUIIcons: options.deepResearch ? nil : true,
+                interactiveUIChartSeries: options.deepResearch ? nil : true))
         return request
     }
 }

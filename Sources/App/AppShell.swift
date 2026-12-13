@@ -15,6 +15,7 @@ struct ActiveChat: Equatable {
     var title: String?
     /// Made here and never shown before: there is no history to read, so the screen does not ask the server for one.
     var isNew = false
+    var searchTarget: ChatSearchTarget?
 
     static func new() -> ActiveChat {
         ActiveChat(id: UUID().uuidString.lowercased(), title: nil, isNew: true)
@@ -201,6 +202,9 @@ struct AppShell: View {
             onSelectChat: { id, title in
                 selectAfterClosingSidebar { select(id: id, title: title) }
             },
+            onSelectSearchResult: { id, title, target in
+                selectAfterClosingSidebar { select(id: id, title: title, searchTarget: target) }
+            },
             onNewChat: { selectAfterClosingSidebar { startNewChat() } },
             onOpenSettings: {
                 // Settings is a sheet over the current detail, so it can open during the drawer close.
@@ -322,6 +326,7 @@ struct AppShell: View {
                 onInitialDraftUsed: { draft = nil },
                 initialOpening: opening?.chatId == activeChat.id ? opening?.opening : nil,
                 onInitialOpeningUsed: { opening = nil },
+                searchTarget: activeChat.searchTarget,
                 offlineStore: offlineStore
             )
             // A different chat is a different view model.
@@ -379,10 +384,10 @@ struct AppShell: View {
         }
     }
 
-    private func select(id: String, title: String?) {
+    private func select(id: String, title: String?, searchTarget: ChatSearchTarget? = nil) {
         pendingAsk = nil
         healthAsk = nil
-        activeChat = ActiveChat(id: id, title: title)
+        activeChat = ActiveChat(id: id, title: title, searchTarget: searchTarget)
         // A chat picked from the drawer is shown, whichever workspace was open.
         workspace = .chat
         setSidebar(open: false)

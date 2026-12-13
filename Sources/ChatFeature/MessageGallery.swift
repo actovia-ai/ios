@@ -59,7 +59,6 @@ public struct MessageGalleryView: View {
     @State private var readAloud = GalleryReadAloud.model()
     @State private var memory = GalleryFoot.memory()
     @State private var approvals = GalleryFoot.approvals()
-    @State private var isAtEnd = true
     @Environment(\.accentGlyph) private var accentGlyph
     @Environment(\.toneAccent) private var toneAccent
     @Environment(\.toneInk) private var toneInk
@@ -113,7 +112,7 @@ public struct MessageGalleryView: View {
                     .id(TranscriptRows.endID)
                 }
                 .scrollEdgeEffectStyle(.soft, for: .bottom)
-                .transcriptEnd(isAtEnd: $isAtEnd) {
+                .transcriptEnd {
                     withAnimation { proxy.scrollTo(TranscriptRows.endID, anchor: .bottom) }
                 }
                 .task {

@@ -209,6 +209,7 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
     private let searchRequest: Int
     private let onNewWindow: (() -> Void)?
     private let onSelectChat: (String, String?) -> Void
+    private let onSelectSearchResult: ((String, String?, ChatSearchTarget) -> Void)?
     private let onNewChat: () -> Void
     private let onOpenSettings: () -> Void
     private let onDeleteChat: (String) -> Void
@@ -229,6 +230,7 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
         isOpen: Bool,
         reloadToken: Int,
         onSelectChat: @escaping (String, String?) -> Void,
+        onSelectSearchResult: ((String, String?, ChatSearchTarget) -> Void)? = nil,
         onNewChat: @escaping () -> Void,
         onOpenSettings: @escaping () -> Void,
         onDeleteChat: @escaping (String) -> Void,
@@ -251,6 +253,7 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
         self.searchRequest = searchRequest
         self.onNewWindow = onNewWindow
         self.onSelectChat = onSelectChat
+        self.onSelectSearchResult = onSelectSearchResult
         self.onNewChat = onNewChat
         self.onOpenSettings = onOpenSettings
         self.onDeleteChat = onDeleteChat
@@ -630,7 +633,9 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
                 // Title and snippet are one element to VoiceOver, as the button's label used to be.
                 .accessibilityElement(children: .combine)
                 .modifier(
-                    SidebarRow(isSelected: false) { select(result.id, result.title.collapsedWhitespace) })
+                    SidebarRow(isSelected: false) {
+                        select(result.id, result.title.collapsedWhitespace, target: result.snippets.first.map(ChatSearchTarget.init))
+                    })
             }
         }
     }
@@ -788,9 +793,13 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
     }
 
     /// Opens a chat; picked from the search sheet, the sheet goes too.
-    private func select(_ id: String, _ title: String?) {
+    private func select(_ id: String, _ title: String?, target: ChatSearchTarget? = nil) {
         if isSearching { leaveSearch() }
-        onSelectChat(id, title)
+        if let target, let onSelectSearchResult {
+            onSelectSearchResult(id, title, target)
+        } else {
+            onSelectChat(id, title)
+        }
     }
 
     /// Recents, in the sidebar and in the search sheet before anything is typed.
@@ -854,6 +863,7 @@ extension ChatSidebarView where Lists == EmptyView {
         isOpen: Bool,
         reloadToken: Int,
         onSelectChat: @escaping (String, String?) -> Void,
+        onSelectSearchResult: ((String, String?, ChatSearchTarget) -> Void)? = nil,
         onNewChat: @escaping () -> Void,
         onOpenSettings: @escaping () -> Void,
         onDeleteChat: @escaping (String) -> Void,
@@ -863,7 +873,8 @@ extension ChatSidebarView where Lists == EmptyView {
     ) {
         self.init(
             apiClient: apiClient, activeChatId: activeChatId, isOpen: isOpen, reloadToken: reloadToken,
-            onSelectChat: onSelectChat, onNewChat: onNewChat, onOpenSettings: onOpenSettings,
+            onSelectChat: onSelectChat, onSelectSearchResult: onSelectSearchResult,
+            onNewChat: onNewChat, onOpenSettings: onOpenSettings,
             onDeleteChat: onDeleteChat, onRenameChat: onRenameChat, onRecentsChange: onRecentsChange,
             workspaces: workspaces, lists: { EmptyView() })
     }

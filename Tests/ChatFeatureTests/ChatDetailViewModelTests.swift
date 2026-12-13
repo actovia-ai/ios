@@ -193,11 +193,12 @@ struct ChatDetailViewModelTests {
         #expect(vm.errorMessage == nil)
     }
 
-    @Test("a history page opens at its newest reply after rendering inline UI")
-    func richHistoryOpensAtBottom() async throws {
+    @Test("opens at the newest reply or a search hit from an older page after inline UI renders", arguments: [false, true])
+    func richHistoryOpensAtExpectedPosition(fromSearch: Bool) async throws {
         let recorder = RequestRecorder()
+        let matchIndex = fromSearch ? 0 : 27
         let rows = (0..<28).flatMap { index -> [[String: Any]] in
-            let reply = index == 27
+            let reply = index == matchIndex
                 ? "```actovia-ui\n<UI version=\"3\"><Card title=\"Newest reply\"><Heading text=\"Calculator\" />"
                     + "<Slider label=\"Amount\" bind=\"amount\" min=\"0\" max=\"100\" step=\"1\" default=\"20\" />"
                     + "<Metric label=\"Total\" value=\"amount * 4\" /></Card></UI>\n```"
@@ -209,11 +210,33 @@ struct ChatDetailViewModelTests {
                     "stopReason": "stop", "createdAt": "2026-09-18T12:00:05.000Z"],
             ]
         }
-        let history = String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self)
-        serve(history: history, recorder: recorder)
+        func encode(_ rows: [[String: Any]]) throws -> String {
+            String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self)
+        }
+        let target: ChatSearchTarget?
+        if fromSearch {
+            let latest = try encode(Array(rows.dropFirst(2)))
+            let older = try encode(Array(rows.prefix(2)))
+            let previousPage = ChatPageFixture.page(older)
+            let latestPage = ChatPageFixture.page(latest, hasOlder: true, olderCursor: "u1")
+            ChatDetailMockURLProtocol.holdsChatPostOpen = false
+            ChatDetailMockURLProtocol.handler = { request in
+                let query = request.url?.query
+                let path = request.url?.path ?? ""
+                recorder.record(.init(line: query.map { "\(path)?\($0)" } ?? path, body: Data()))
+                guard path == "/api/v1/chat/c1/page" else { return (404, Data(envelope404.utf8)) }
+                if query == "before=u1&through=u0" { return (200, Data(previousPage.utf8)) }
+                return (200, Data(latestPage.utf8))
+            }
+            target = ChatSearchTarget(.init(messageId: "a0", role: "assistant", text: "Amount", createdAt: "", runId: "u0"))
+        } else {
+            serve(history: try encode(rows), recorder: recorder)
+            target = nil
+        }
         let harness = Harness()
         let host = UIHostingController(rootView: ChatDetailView(
-            chatId: "c1", apiClient: harness.apiClient, streamManager: harness.manager, serverConfig: harness.config))
+            chatId: "c1", apiClient: harness.apiClient, streamManager: harness.manager, serverConfig: harness.config,
+            searchTarget: target))
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 760))
         window.rootViewController = host
         window.makeKeyAndVisible()
@@ -229,7 +252,7 @@ struct ChatDetailViewModelTests {
 
         var details = ""
         do {
-            try await waitUntil("rich history at the bottom", timeout: .seconds(4)) {
+            try await waitUntil("the expected message and its inline UI", timeout: .seconds(6)) {
                 window.layoutIfNeeded()
                 guard let scroll = descendant(in: host.view, matching: { (scroll: UIScrollView) in scroll.alwaysBounceVertical }),
                     scroll.contentSize.height > 2_000 else { return false }
@@ -237,13 +260,20 @@ struct ChatDetailViewModelTests {
                     - scroll.contentOffset.y - scroll.bounds.height
                 let slider = descendant(in: scroll, matching: { (_: UISlider) in true })
                 details = "height=\(scroll.contentSize.height) distance=\(distance) slider=\(String(describing: slider?.accessibilityLabel))"
-                return abs(distance) <= 3 && slider?.accessibilityLabel == "Amount"
+                guard let slider, slider.accessibilityLabel == "Amount" else { return false }
+                let frame = slider.convert(slider.bounds, to: window)
+                let visible = window.bounds.contains(frame)
+                return visible && (fromSearch ? distance > 500 : abs(distance) <= 3)
             }
         } catch {
             Issue.record("\(details)")
             throw error
         }
-        #expect(recorder.lines.contains("GET /api/v1/chat/c1/page"))
+        if fromSearch {
+            #expect(recorder.lines.contains("/api/v1/chat/c1/page?before=u1&through=u0"))
+        } else {
+            #expect(recorder.lines.contains("GET /api/v1/chat/c1/page"))
+        }
     }
 
     @Test("a chat with no server record yet loads as an empty transcript, not an error")
@@ -294,8 +324,9 @@ struct ChatDetailViewModelTests {
         await vm.sendMessage()
 
         let body = try recorder.onlyJSONBody(forPOST: "/api/v1/chat")
-        #expect(Set(body.keys) == ["id", "message", "advancedTools", "protocol", "interactiveUI"])
+        #expect(Set(body.keys) == ["id", "message", "advancedTools", "protocol", "interactiveUI", "interactiveUIIcons", "interactiveUIChartSeries"])
         #expect(body["interactiveUI"] as? Int == 3)
+        #expect(body["interactiveUIIcons"] as? Bool == true)
         #expect(body["id"] as? String == "c1")
         #expect(body["protocol"] as? Int == 2)
         #expect((body["advancedTools"] as? [Any])?.isEmpty == true)
@@ -1180,7 +1211,7 @@ struct ChatDetailOlderPagesTests {
             let path = request.url?.path ?? ""
             let query = request.url?.query ?? ""
             recorder.record(RecordedRequest(line: "GET \(path)\(query.isEmpty ? "" : "?\(query)")", body: Data()))
-            if path == "/api/v1/chat/c1/page", query == "before=u2" {
+            if path == "/api/v1/chat/c1/page", query == "before=u2" || query == "before=u2&through=u1" {
                 return (200, Data(ChatPageFixture.page(Self.older, sources: Self.sources).utf8))
             }
             if path == "/api/v1/chat/c1/page" { return (200, Data(newest.utf8)) }
@@ -1230,6 +1261,35 @@ struct ChatDetailOlderPagesTests {
             return
         }
         #expect(turn.citations.map(\.link) == ["https://a.example/"])
+    }
+
+    @Test("search loads through the matched run and resolves the exact assistant message")
+    func revealsOlderSearchHit() async {
+        let recorder = RequestRecorder()
+        serve(recorder: recorder)
+        let vm = Harness().makeViewModel()
+        await vm.loadHistory()
+
+        let hit = ChatSearchTarget(.init(messageId: "a1", role: "assistant", text: "One", createdAt: "", runId: "u1"))
+        #expect(await vm.loadSearchTarget(hit) == "run:u1")
+        #expect(vm.messages.last?.id == "a2")
+        #expect(recorder.lines == ["GET /api/v1/chat/c1/page", "GET /api/v1/chat/c1/page?before=u2&through=u1"])
+
+        let sameRunQuestion = ChatSearchTarget(.init(messageId: "u1", role: "user", text: "first", createdAt: ""))
+        #expect(await vm.loadSearchTarget(sameRunQuestion) == "u1")
+        #expect(recorder.lines.count == 2)
+    }
+
+    @Test("search results from a server without run IDs still locate an older message by paging")
+    func revealsSearchHitWithoutRunID() async {
+        let recorder = RequestRecorder()
+        serve(recorder: recorder)
+        let vm = Harness().makeViewModel()
+        await vm.loadHistory()
+
+        let hit = ChatSearchTarget(.init(messageId: "a1", role: "assistant", text: "One", createdAt: ""))
+        #expect(await vm.loadSearchTarget(hit) == "run:u1")
+        #expect(recorder.lines == ["GET /api/v1/chat/c1/page", "GET /api/v1/chat/c1/page?before=u2"])
     }
 
     @Test("a row cut to fit the page is replaced by the whole row")

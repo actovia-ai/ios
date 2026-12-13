@@ -107,3 +107,24 @@ public final class ChatSearchViewModel {
         }
     }
 }
+
+/// The message behind a selected search result. Reopening the same result is a new navigation.
+public struct ChatSearchTarget: Equatable, Sendable {
+    let id = UUID()
+    let messageId: String
+    let runId: String?
+
+    init(_ snippet: ChatSearchSnippet) {
+        messageId = snippet.messageId
+        runId = snippet.runId
+    }
+
+    func segmentID(in segments: [Segment]) -> String? {
+        segments.first {
+            switch $0 {
+            case .user(let message): message.id == messageId
+            case .assistantTurn(let turn): turn.messageIds.contains(messageId)
+            }
+        }?.id
+    }
+}

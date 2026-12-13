@@ -17,7 +17,7 @@ public struct ChatDetailView: View, Equatable {
     public nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.chatId == rhs.chatId && lhs.title == rhs.title && lhs.isNew == rhs.isNew
             && lhs.initialMessage == rhs.initialMessage && lhs.initialDraft == rhs.initialDraft
-            && lhs.initialOpening == rhs.initialOpening
+            && lhs.initialOpening == rhs.initialOpening && lhs.searchTarget == rhs.searchTarget
     }
     /// This screen's view model, stores and loaders, built on first use and kept for the view's lifetime.
     /// `State(initialValue:)` is not lazy: building them in `init` built (and threw away) a full set on every re-render
@@ -41,12 +41,12 @@ public struct ChatDetailView: View, Equatable {
     @State private var otherVersion: OtherVersion?
     /// When a long press threw a recording away: the tap its release ends in must not start another.
     @State private var recordingDiscardedAt: Date?
-    /// The end of the transcript is in view (`TranscriptEnd`): a streaming reply is followed only then.
-    @State private var isAtEnd = true
-    @State private var transcriptPosition = ScrollPosition(id: TranscriptRows.endID, anchor: .bottom)
+    @State private var transcriptPosition = ScrollPosition(idType: String.self)
     @State private var transcriptFollow = TranscriptFollow()
     @State private var transcriptScrollActivity = TranscriptScrollActivity()
     @State private var olderHistoryIsVisible = false
+    @State private var handledSearchID: UUID?
+    @State private var searchMatchID: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accentGlyph) private var accentGlyph
     @Environment(\.colorTone) private var colorTone
@@ -71,6 +71,7 @@ public struct ChatDetailView: View, Equatable {
     /// What a widget's round button opens this new chat on: the camera, or recording.
     private let initialOpening: ComposerOpening?
     private let onInitialOpeningUsed: (() -> Void)?
+    private let searchTarget: ChatSearchTarget?
 
     public init(
         chatId: String, title: String? = nil, isNew: Bool = false, apiClient: APIClient,
@@ -79,6 +80,7 @@ public struct ChatDetailView: View, Equatable {
         onInitialMessageSent: (() -> Void)? = nil,
         initialDraft: String? = nil, onInitialDraftUsed: (() -> Void)? = nil,
         initialOpening: ComposerOpening? = nil, onInitialOpeningUsed: (() -> Void)? = nil,
+        searchTarget: ChatSearchTarget? = nil,
         offlineStore: OfflineChatStore? = nil
     ) {
         self.chatId = chatId
@@ -87,6 +89,7 @@ public struct ChatDetailView: View, Equatable {
         self.initialDraft = initialDraft
         self.initialOpening = initialOpening
         self.onInitialOpeningUsed = onInitialOpeningUsed
+        self.searchTarget = searchTarget
         self.onInitialDraftUsed = onInitialDraftUsed
         self.initialMessage = initialMessage
         self.onInitialMessageSent = onInitialMessageSent
@@ -98,9 +101,9 @@ public struct ChatDetailView: View, Equatable {
         }
     }
 
-    public var body: some View {
+    private var transcript: some View {
         let rowSpacing: CGFloat = 24
-        ScrollView {
+        return ScrollView {
             LazyVStack(alignment: .leading, spacing: rowSpacing) {
                 if viewModel.hasOlder {
                     OlderHistoryRow(isLoading: viewModel.isLoadingOlder)
@@ -113,7 +116,8 @@ public struct ChatDetailView: View, Equatable {
                 TranscriptRows(
                     segments: viewModel.segments, streamingTurnId: viewModel.streamingTurnId,
                     showsTypingIndicator: viewModel.showsPendingRow, liveError: viewModel.liveRunError,
-                    actions: transcriptActions, interactiveAnswers: viewModel.interactiveAnswers)
+                    actions: transcriptActions, interactiveAnswers: viewModel.interactiveAnswers,
+                    searchMatchID: searchMatchID)
                 // Give the lazy layout a real last row so bottom positioning includes the room under the reply.
                 Color.clear
                     .frame(height: TranscriptRows.endRoom - rowSpacing)
@@ -147,8 +151,11 @@ public struct ChatDetailView: View, Equatable {
         .scrollBounceBehavior(.always)
         .scrollDismissesKeyboard(.interactively)
         .scrollPosition($transcriptPosition)
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
-        .defaultScrollAnchor(transcriptFollow.followsEnd ? .bottom : nil, for: .sizeChanges)
+        .defaultScrollAnchor(searchTarget == nil ? .bottom : .top, for: .initialOffset)
+        .defaultScrollAnchor(
+            transcriptFollow.anchorsToEnd && (searchTarget == nil || handledSearchID == searchTarget?.id)
+                ? .bottom : nil,
+            for: .sizeChanges)
         .defaultScrollAnchor(.top, for: .alignment)
         .onScrollPhaseChange { _, phase, context in
             transcriptScrollActivity.update(phase)
@@ -174,9 +181,16 @@ public struct ChatDetailView: View, Equatable {
             await viewModel.loadHistory()
             await viewModel.loadMemoryUsage()
         }
-        .transcriptEnd(isAtEnd: $isAtEnd) { scrollToBottom(animated: true) }
+        .transcriptEnd { scrollToBottom(animated: true) }
         .onChange(of: viewModel.hasLoadedHistory, initial: true) { _, loaded in
-            if loaded && transcriptFollow.followsEnd { scrollToBottom(animated: false) }
+            if loaded && searchTarget == nil && transcriptFollow.followsEnd { scrollToBottom(animated: false) }
+        }
+        .task(id: viewModel.hasLoadedHistory ? searchTarget : nil) {
+            guard viewModel.hasLoadedHistory, let searchTarget, handledSearchID != searchTarget.id else { return }
+            await revealSearchResult(searchTarget)
+        }
+        .onChange(of: searchTarget) {
+            if searchTarget == nil { searchMatchID = nil }
         }
         // An explicit send or retry brings its pending reply into view. Finishing or attaching to a
         // turn must respect a reader who has scrolled up.
@@ -195,143 +209,147 @@ public struct ChatDetailView: View, Equatable {
             }
         }
         .animation(.easeOut(duration: 0.2), value: viewModel.showsEmptyState)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if viewModel.isReadOnly {
-                OfflineBanner(lastSyncedAt: viewModel.lastSyncedAt) {
-                    Task { await viewModel.refreshAfterReconnect() }
-                }
-                    .padding(.top, 4)
-            }
-        }
-        // The computer answers again: read what the chat missed, keeping the runs scrolled back to.
-        .onChange(of: viewModel.isReadOnly) { _, readOnly in
-            if !readOnly { Task { await viewModel.refreshAfterReconnect() } }
-        }
-        .safeAreaBar(edge: .bottom) {
-            NoticeStack(notice: viewModel.notice, onDismiss: viewModel.dismissNotice) { composer }
-        }
-        .sheet(item: $sourcesSheet) { SourcesSheet(model: $0) }
-        .sheet(item: $entity) { EntitySheet(title: $0.title, loader: objects.entities) }
-        .sheet(item: $otherVersion) { version in
-            OtherVersionSheet(version: version) { [viewModel] in
-                Task { await viewModel.choose(runId: version.id) }
-            }
-            .environment(\.generatedImageLoader, objects.imageLoader)
-            .environment(\.computerUseFrames, viewModel.computerUseFrames)
-            .environment(\.computerUseRemote, objects.computerUseRemote)
-            .environment(\.deepResearchJobs, objects.researchJobs)
-            .environment(\.runApprovals, viewModel.approvals)
-            .environment(\.memoryFoot, viewModel.memoryFoot)
-            .environment(\.placePhotoLoader, objects.placePhotos)
-            .environment(\.workspaceFileLoader, objects.workspaceFiles)
-            .environment(\.artifactSandbox, objects.artifactSandbox)
-        }
-        .onChange(of: viewModel.choiceCount) {
-            AccessibilityNotification.Announcement(CompareText.chosen).post()
-        }
-        // The banner goes after a few seconds; VoiceOver would never reach it, so it is spoken when it arrives.
-        .onChange(of: viewModel.notice) { _, notice in
-            if let notice {
-                AccessibilityNotification.Announcement(NoticeBanner.announcement(for: notice)).post()
-            }
-        }
-        .navigationTitle(viewModel.displayTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        // Kept as the screen's name (VoiceOver, the app switcher) but not drawn: the transcript runs up under the
-        // bar's buttons, as in Claude's app (owner, 2026-10-23). The chat's name is in the sidebar.
-        .toolbar(removing: .title)
-        .task {
-            // First: a turn reads the session's choices when it starts, and one may start right below.
-            viewModel.composerTools = composerTools
-            await viewModel.onAppear(isNew: isNew)
-            if let initialMessage {
-                // Handed over now, not when the reply ends: the question is this chat's from here on.
-                onInitialMessageSent?()
-                await viewModel.sendInitial(initialMessage)
-            }
-            if let initialDraft {
-                // Handed over now: the chat screen is made again on a later visit, and must not fill it again.
-                viewModel.applyDraft(initialDraft)
-                onInitialDraftUsed?()
-            }
-            if let initialOpening {
-                onInitialOpeningUsed?()
-                switch initialOpening {
-                case .camera: viewModel.requestCamera()
-                case .voice: await viewModel.startRecording()
+    }
+
+    public var body: some View {
+        transcript
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if viewModel.isReadOnly {
+                    OfflineBanner(lastSyncedAt: viewModel.lastSyncedAt) {
+                        Task { await viewModel.refreshAfterReconnect() }
+                    }
+                        .padding(.top, 4)
                 }
             }
-        }
-        // Apart from `onAppear`, which waits out a turn it re-attaches to.
-        .task(id: viewModel.hasLoadedHistory) { await viewModel.loadMemoryUsage() }
-        .onChange(of: viewModel.composerFocusRequest) { isComposerFocused = true }
-        // The computer's memory may have changed meanwhile; only a list already read is read again.
-        .onChange(of: scenePhase) {
-            if scenePhase == .active, viewModel.memoryFoot.entries != nil {
-                Task { await viewModel.memoryFoot.refreshEntries() }
+            // The computer answers again: read what the chat missed, keeping the runs scrolled back to.
+            .onChange(of: viewModel.isReadOnly) { _, readOnly in
+                if !readOnly { Task { await viewModel.refreshAfterReconnect() } }
             }
-            // Nothing is read aloud from behind another app.
-            if scenePhase == .background {
+            .safeAreaBar(edge: .bottom) {
+                NoticeStack(notice: viewModel.notice, onDismiss: viewModel.dismissNotice) { composer }
+            }
+            .sheet(item: $sourcesSheet) { SourcesSheet(model: $0) }
+            .sheet(item: $entity) { EntitySheet(title: $0.title, loader: objects.entities) }
+            .sheet(item: $otherVersion) { version in
+                OtherVersionSheet(version: version) { [viewModel] in
+                    Task { await viewModel.choose(runId: version.id) }
+                }
+                .environment(\.generatedImageLoader, objects.imageLoader)
+                .environment(\.computerUseFrames, viewModel.computerUseFrames)
+                .environment(\.computerUseRemote, objects.computerUseRemote)
+                .environment(\.deepResearchJobs, objects.researchJobs)
+                .environment(\.runApprovals, viewModel.approvals)
+                .environment(\.memoryFoot, viewModel.memoryFoot)
+                .environment(\.placePhotoLoader, objects.placePhotos)
+                .environment(\.workspaceFileLoader, objects.workspaceFiles)
+                .environment(\.artifactSandbox, objects.artifactSandbox)
+            }
+            .onChange(of: viewModel.choiceCount) {
+                AccessibilityNotification.Announcement(CompareText.chosen).post()
+            }
+            // The banner goes after a few seconds; VoiceOver would never reach it, so it is spoken when it arrives.
+            .onChange(of: viewModel.notice) { _, notice in
+                if let notice {
+                    AccessibilityNotification.Announcement(NoticeBanner.announcement(for: notice)).post()
+                }
+            }
+            .navigationTitle(viewModel.displayTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            // Kept as the screen's name (VoiceOver, the app switcher) but not drawn: the transcript runs up under the
+            // bar's buttons, as in Claude's app (owner, 2026-10-23). The chat's name is in the sidebar.
+            .toolbar(removing: .title)
+            .task {
+                // First: a turn reads the session's choices when it starts, and one may start right below.
+                viewModel.composerTools = composerTools
+                await viewModel.onAppear(isNew: isNew)
+                if let initialMessage {
+                    // Handed over now, not when the reply ends: the question is this chat's from here on.
+                    onInitialMessageSent?()
+                    await viewModel.sendInitial(initialMessage)
+                }
+                if let initialDraft {
+                    // Handed over now: the chat screen is made again on a later visit, and must not fill it again.
+                    viewModel.applyDraft(initialDraft)
+                    onInitialDraftUsed?()
+                }
+                if let initialOpening {
+                    onInitialOpeningUsed?()
+                    switch initialOpening {
+                    case .camera: viewModel.requestCamera()
+                    case .voice: await viewModel.startRecording()
+                    }
+                }
+            }
+            // Apart from `onAppear`, which waits out a turn it re-attaches to.
+            .task(id: viewModel.hasLoadedHistory) { await viewModel.loadMemoryUsage() }
+            .onChange(of: viewModel.composerFocusRequest) { isComposerFocused = true }
+            // The computer's memory may have changed meanwhile; only a list already read is read again.
+            .onChange(of: scenePhase) {
+                if scenePhase == .active, viewModel.memoryFoot.entries != nil {
+                    Task { await viewModel.memoryFoot.refreshEntries() }
+                }
+                // Nothing is read aloud from behind another app.
+                if scenePhase == .background {
+                    viewModel.readAloud.stop()
+                    // The microphone stops in the background: what was recorded so far is thrown away, unsent.
+                    viewModel.cancelRecording()
+                }
+            }
+            // Nor from a chat that was left.
+            .onDisappear {
                 viewModel.readAloud.stop()
-                // The microphone stops in the background: what was recorded so far is thrown away, unsent.
                 viewModel.cancelRecording()
             }
-        }
-        // Nor from a chat that was left.
-        .onDisappear {
-            viewModel.readAloud.stop()
-            viewModel.cancelRecording()
-        }
-        // A rename from the sidebar while this chat is the one open: `title` changing is that
-        // signal, since renaming never changes `chatId` and so never recreates this view.
-        .onChange(of: title) { _, newTitle in
-            viewModel.applyExternalRename(newTitle)
-        }
-        .alert(
-            "ios:chat.alert.errorTitle",
-            isPresented: Binding(
-                get: { viewModel.showsErrorAlert },
-                set: { if !$0 { viewModel.errorMessage = nil } }
-            )
-        ) {
-            Button("ios:app.alert.ok") {}
-        } message: {
-            Text(viewModel.errorMessage ?? "")
-        }
-        // Haptics: one per user action, firing on the causal event, never on a re-render or a
-        // streamed token (apple-design §13 — causality, harmony, utility). Each trigger below is a
-        // plain value the view model changes exactly once per real occurrence.
-        .sensoryFeedback(.impact(weight: .light), trigger: viewModel.sendCount)
-        .sensoryFeedback(.success, trigger: viewModel.completedTurnCount)
-        .sensoryFeedback(.impact(weight: .light), trigger: viewModel.stopCount)
-        .sensoryFeedback(.selection, trigger: viewModel.choiceCount)
-        // Once per failure, even when a second failure has the same text.
-        .sensoryFeedback(.error, trigger: viewModel.failureCount)
-        .sensoryFeedback(.start, trigger: viewModel.recordingStartCount)
-        .sensoryFeedback(.success, trigger: viewModel.transcriptionCount)
-        .alert(
-            "ios:chat.composer.micDeniedMessage",
-            isPresented: Binding(
-                get: { viewModel.explainsMicrophone },
-                set: { viewModel.explainsMicrophone = $0 }
-            )
-        ) {
-            Button("ios:settings.pairing.openSystemSettings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
+            // A rename from the sidebar while this chat is the one open: `title` changing is that
+            // signal, since renaming never changes `chatId` and so never recreates this view.
+            .onChange(of: title) { _, newTitle in
+                viewModel.applyExternalRename(newTitle)
             }
-            Button("common:action.cancel", role: .cancel) {}
-        }
-        // The colour tone is the chat's own: the transcript, the composer and the sheets opened from them.
-        // What tints is the tone's ink, since a tint colours text; a surface in the tone asks for its fill
-        // (`toneFill`). Neutral is black and white, as the desktop's default: nothing here is system blue, and
-        // a link, which the tint alone would no longer set apart from the text around it, is underlined.
-        .tint(toneInk)
-        .environment(\.markdownUnderlinesLinks, colorTone == .neutral)
-        // While recording the voice rises from the bottom of the screen, as voice-glow's phone demo, over the composer.
-        .screenVoiceGlow(
-            active: ComposerVoiceGlow.isShown(viewModel.recording), level: viewModel.voiceRecorder.level)
+            .alert(
+                "ios:chat.alert.errorTitle",
+                isPresented: Binding(
+                    get: { viewModel.showsErrorAlert },
+                    set: { if !$0 { viewModel.errorMessage = nil } }
+                )
+            ) {
+                Button("ios:app.alert.ok") {}
+            } message: {
+                Text(viewModel.errorMessage ?? "")
+            }
+            // Haptics: one per user action, firing on the causal event, never on a re-render or a
+            // streamed token (apple-design §13 — causality, harmony, utility). Each trigger below is a
+            // plain value the view model changes exactly once per real occurrence.
+            .sensoryFeedback(.impact(weight: .light), trigger: viewModel.sendCount)
+            .sensoryFeedback(.success, trigger: viewModel.completedTurnCount)
+            .sensoryFeedback(.impact(weight: .light), trigger: viewModel.stopCount)
+            .sensoryFeedback(.selection, trigger: viewModel.choiceCount)
+            // Once per failure, even when a second failure has the same text.
+            .sensoryFeedback(.error, trigger: viewModel.failureCount)
+            .sensoryFeedback(.start, trigger: viewModel.recordingStartCount)
+            .sensoryFeedback(.success, trigger: viewModel.transcriptionCount)
+            .alert(
+                "ios:chat.composer.micDeniedMessage",
+                isPresented: Binding(
+                    get: { viewModel.explainsMicrophone },
+                    set: { viewModel.explainsMicrophone = $0 }
+                )
+            ) {
+                Button("ios:settings.pairing.openSystemSettings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                Button("common:action.cancel", role: .cancel) {}
+            }
+            // The colour tone is the chat's own: the transcript, the composer and the sheets opened from them.
+            // What tints is the tone's ink, since a tint colours text; a surface in the tone asks for its fill
+            // (`toneFill`). Neutral is black and white, as the desktop's default: nothing here is system blue, and
+            // a link, which the tint alone would no longer set apart from the text around it, is underlined.
+            .tint(toneInk)
+            .environment(\.markdownUnderlinesLinks, colorTone == .neutral)
+            // While recording the voice rises from the bottom of the screen, as voice-glow's phone demo, over the composer.
+            .screenVoiceGlow(
+                active: ComposerVoiceGlow.isShown(viewModel.recording), level: viewModel.voiceRecorder.level)
     }
 
     /// A new chat: Ody, still but for a blink (nothing at all under Reduce Motion), over the hour's greeting —
@@ -600,13 +618,32 @@ public struct ChatDetailView: View, Equatable {
 
     private func requestOlderHistory() {
         guard olderHistoryIsVisible, transcriptFollow.isUserScrolling, viewModel.hasOlder,
+            searchTarget == nil || searchTarget?.id == handledSearchID,
             !viewModel.isLoadingOlder
         else { return }
         // The scroll position tracks the visible row IDs as older rows are inserted above them.
         Task { await viewModel.loadOlder() }
     }
 
+    private func revealSearchResult(_ target: ChatSearchTarget) async {
+        searchMatchID = nil
+        transcriptFollow.stopFollowing()
+        let scrollCount = transcriptFollow.userScrollCount
+        let match = await viewModel.loadSearchTarget(target)
+        guard !Task.isCancelled, handledSearchID != target.id else { return }
+        handledSearchID = target.id
+        guard transcriptFollow.userScrollCount == scrollCount, !transcriptFollow.isUserScrolling else { return }
+        if let match {
+            searchMatchID = match
+            transcriptPosition.scrollTo(id: match, anchor: .top)
+        } else {
+            scrollToBottom(animated: false)
+        }
+    }
+
     private func scrollToBottom(animated: Bool) {
+        handledSearchID = searchTarget?.id
+        searchMatchID = nil
         transcriptFollow.resumeFollowing()
         withAnimation(animated && !reduceMotion ? .default : nil) {
             transcriptPosition.scrollTo(id: TranscriptRows.endID, anchor: .bottom)
