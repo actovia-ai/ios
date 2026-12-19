@@ -246,6 +246,16 @@
     "aboutYou": {
       "label": "More about you",
       "placeholder": "Interests, values, or preferences to keep in mind"
+    },
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "How often replies include visual or interactive blocks.",
+      "options": {
+        "auto": "Auto",
+        "more": "More",
+        "less": "Less",
+        "off": "Off"
+      }
     }
   },
   "profile": {
@@ -346,6 +356,16 @@
       "retired": "retired",
       "retiringOn": "Retires on {{date}}",
       "retiredOn": "Retired on {{date}}"
+    },
+    "bedrock": {
+      "region": {
+        "label": "AWS Region",
+        "description": "Use the region where your API key and model can be used."
+      },
+      "model": {
+        "label": "Model ID or inference profile",
+        "description": "Copy the model ID, inference profile ID, or ARN from the Amazon Bedrock console."
+      }
     }
   },
   "tools": {
@@ -835,11 +855,11 @@
       },
       "autoCapture": {
         "label": "Capture memories",
-        "description": "After each conversation, consolidate durable facts about you (interests, setup, people) into memory — updating existing entries rather than duplicating them."
+        "description": "After conversations, save lasting facts about you, specific past events, and useful earlier answers. Related entries are updated as new information arrives."
       },
       "useInChat": {
         "label": "Use memory in chats",
-        "description": "Bring in the memories that relate to your message when the assistant starts a reply."
+        "description": "Bring in relevant memories and search earlier chats when the assistant needs specific details."
       },
       "lcmEnabled": {
         "label": "Summarize long conversations",
@@ -847,7 +867,7 @@
       },
       "contextWindowPercent": {
         "label": "Summarize at",
-        "description": "Start summarizing when a conversation fills this much of the model's context window (50–95%). Default: 75%."
+        "description": "Start summarizing when a conversation fills this much of the model's context window (30–95%). Default: 40%."
       },
       "freshTailSize": {
         "label": "Recent exchanges kept word for word",
@@ -1089,7 +1109,8 @@
       "knowledgeBaseApiKey": "LightRAG API key",
       "s3AccessKeyId": "Amazon S3 access key ID",
       "s3SecretAccessKey": "Amazon S3 secret access key",
-      "mcp": "MCP server “{{server}}”: {{field}}"
+      "mcp": "MCP server “{{server}}”: {{field}}",
+      "bedrockApiKey": "Amazon Bedrock API key"
     }
   },
   "examplePlaceholder": "e.g. {{example}}"

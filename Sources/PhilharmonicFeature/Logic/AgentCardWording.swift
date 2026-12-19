@@ -18,6 +18,25 @@ public enum AgentCardWording {
         return (Array(card.steps.dropFirst(hidden)), hidden)
     }
 
+    /// The last successful change per file, in first-seen order, as the desktop presents them.
+    public static func changedFiles(_ card: AgentCard) -> [AgentCard.FileChange] {
+        var files: [AgentCard.FileChange] = []
+        var indexes: [String: Int] = [:]
+        for step in card.steps where step.status == .ok {
+            for change in step.changes ?? [] {
+                let path = relativeSummary(change.path, cwd: card.cwd)
+                let file = AgentCard.FileChange(path: path, patch: change.patch)
+                if let index = indexes[path] {
+                    files[index] = file
+                } else {
+                    indexes[path] = files.count
+                    files.append(file)
+                }
+            }
+        }
+        return files
+    }
+
     /// The last part of the card's `agents.card.state.*` key.
     public static func stateKey(_ card: AgentCard) -> String {
         if card.queued { return "queued" }

@@ -104,6 +104,62 @@ struct RunGrouperGroupingTests {
         #expect(turn.toolCards.first?.payload == .object(["current": .object(["temp": .number(21)])]))
     }
 
+    @Test("a final follow-up fence leaves the answer and copy text clean")
+    func followUpActions() {
+        let body = """
+            A trip plan.
+
+            ```actovia-follow-ups
+            [{"type":"prompt","text":"Compare flights"},{"type":"schedule","text":"Check prices tomorrow"}]
+            ```
+            """
+        let turn = AssistantTurn(runId: r1, body: body)
+        #expect(turn.body == "A trip plan.")
+        #expect(turn.followUps == [
+            FollowUp(kind: .prompt, text: "Compare flights"),
+            FollowUp(kind: .schedule, text: "Check prices tomorrow"),
+        ])
+        #expect(CopiedAnswer.text(of: turn) == "A trip plan.")
+    }
+
+    @Test("incomplete and malformed follow-up fences are hidden; ordinary code and non-final fences stay intact")
+    func followUpFenceBoundaries() {
+        let opening = "A trip plan.\n\n```actovia-follow-ups\n"
+        for suffix in ["[{", "bad json\n```", "[{\"type\":\"unknown\",\"text\":\"x\"}]\n```", "[{\"type\":\"prompt\",\"text\":\"x\",\"extra\":\"y\"}]\n```"] {
+            let turn = AssistantTurn(runId: r1, body: opening + suffix)
+            #expect(turn.body == "A trip plan.")
+            #expect(turn.followUps.isEmpty)
+        }
+        let nonFinal = opening + "[]\n```\nMore text."
+        #expect(AssistantTurn(runId: r1, body: nonFinal).body == nonFinal)
+        let example = "````markdown\n```actovia-follow-ups\n[]\n```\n````"
+        #expect(AssistantTurn(runId: r1, body: example).body == example)
+    }
+
+    @Test("cross-chat history results join their call as message sources, with no generic tool card")
+    func historySources() throws {
+        let rows = group([
+            user(r1),
+            assistant("a1", runId: r1, blocks: #"{"type":"text","text":"Looking in your chats."},"#
+                + toolCall("h1", "search_chat_history", #"{"query":"trip"}"#), stopReason: "toolUse"),
+            toolResult("t1", r1, callId: "h1", name: "search_chat_history",
+                details: #"[{"chatId":"old-chat","title":"Travel notes","messageId":"old-message","runId":"old-run","role":"user","createdAt":"2026-12-17"}]"#),
+            text("a2", r1, "Found it."),
+        ])
+        let turn = try #require(turns(rows).first)
+        #expect(turn.body == "Found it.")
+        #expect(turn.toolCards.isEmpty)
+        let step = try #require(toolSteps(turn).first)
+        #expect(step.argumentSummary == "trip")
+        let source = try #require(step.historyResults?.first)
+        #expect(source.chatId == "old-chat")
+        #expect(source.title == "Travel notes")
+        let target = ChatSearchTarget(source)
+        #expect(target.messageId == "old-message")
+        #expect(target.runId == "old-run")
+        #expect(turn.sources.isEmpty)
+    }
+
     @Test("two runs are two turns, in order, and user rows stay user segments")
     func twoRunsTwoTurns() {
         let segments = group([user(r1), text("a1", r1, "one"), user(r2), text("a2", r2, "two")])

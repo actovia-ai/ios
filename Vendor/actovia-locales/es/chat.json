@@ -173,7 +173,14 @@
     "missingApiKey": "Agregue una clave de API de Google en Configuración → Google Cloud para renderizar el mapa del viaje.",
     "tabsAriaLabel": "Días del itinerario",
     "openRouteTitle": "Abrir ruta en Google Maps",
-    "copyMarkdownTitle": "Copiar día como markdown"
+    "copyMarkdownTitle": "Copiar día como markdown",
+    "recenter": "Centrar mapa en el itinerario",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "view2D": "Cambiar al mapa 2D",
+    "view3D": "Cambiar al mapa 3D",
+    "playTour": "Reproducir recorrido del itinerario",
+    "stopTour": "Detener recorrido del itinerario"
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Ir a la foto {{index}}",
@@ -278,7 +285,12 @@
     },
     "deleteDialog": {
       "title": "¿Eliminar chat?",
-      "description": "Esto eliminará <strong>{{title}}</strong>."
+      "description": "Esto eliminará <strong>{{title}}</strong>.",
+      "linkedMemories": "Recuerdos vinculados ({{count}})",
+      "keepMemories": "Conservar recuerdos",
+      "deleteMemories": "Eliminar recuerdos vinculados",
+      "sharedMemories": "{{count}} de estos recuerdos también están vinculados a otros chats. También se eliminarán.",
+      "linkedMemoryLoadFailed": "No se pudieron comprobar los recuerdos vinculados. Al eliminar este chat se conservarán sus recuerdos."
     },
     "search": {
       "title": "Buscar chats",

@@ -31,6 +31,16 @@ struct ChatMessageAnswerTextTests {
         #expect(message.displayText.contains("plan the answer"))
     }
 
+    @Test("saved file context is rendered as attachment metadata and kept out of user text")
+    func savedFileAttachment() throws {
+        let message = try message(#"{"id":"u1","role":"user","content":[{"type":"text","text":"Summarize this"},{"type":"text","text":"Internal extracted file context","file":{"name":"report.pdf","contentType":"application/pdf"}}]}"#)
+        #expect(message.answerText == "Summarize this")
+        #expect(message.displayText == "Summarize this")
+        #expect(message.fileAttachments == [ChatFileAttachment(name: "report.pdf", contentType: "application/pdf")])
+        #expect(message.contentBlocks.last == .file(ChatFileAttachment(name: "report.pdf", contentType: "application/pdf")))
+        #expect(message.content != .string(message.answerText))
+    }
+
     @Test("a message with only thinking (or only tool calls) has no answer text")
     func thinkingOnlyIsEmpty() throws {
         let thinkingOnly = try message(

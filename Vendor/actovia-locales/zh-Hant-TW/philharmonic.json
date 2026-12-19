@@ -73,6 +73,9 @@
         "mondayNine": "每週一上午 9:00",
         "custom": "自訂"
       }
+    },
+    "composer": {
+      "requestPrompt": "幫我建立這個排程任務：{{request}}"
     }
   },
   "chat": {
@@ -207,7 +210,7 @@
       "otherTool": "呼叫了 {{tool}}",
       "failed": "失敗",
       "details": "參數與結果",
-      "usage": "輸入 {{input}} · 輸出 {{output}} · ${{cost}}",
+      "usage": "輸入 {{input}} · 輸出 {{output}}",
       "error": "已停止：{{message}}",
       "interrupted": "你停止了這一輪",
       "formerEmployee": "前員工",
@@ -446,7 +449,11 @@
       "terminalFailed": "無法開啟終端機",
       "stopFailed": "無法停止",
       "folderFailed": "無法開啟資料夾",
-      "inTerminal": "已在終端機繼續 — Actovia 會在下一步重新接手。"
+      "inTerminal": "已在終端機繼續 — Actovia 會在下一步重新接手。",
+      "changedFiles": "變更檔案",
+      "latestPatch": "最近一次修補",
+      "toolActivity": "工具活動",
+      "exitCode": "結束代碼 {{code}}"
     }
   },
   "monitor": {

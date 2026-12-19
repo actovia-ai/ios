@@ -1,8 +1,23 @@
 import MarkdownKit
+import Models
 import SwiftUI
 
 extension EnvironmentValues {
     @Entry var timelineStartsExpanded = false
+    @Entry public var openChatHistory: OpenChatHistoryAction?
+}
+
+public struct OpenChatHistoryAction: Equatable, Sendable {
+    private let action: @MainActor @Sendable (ChatHistorySource, ChatSearchTarget) -> Void
+
+    public init(_ action: @escaping @MainActor @Sendable (ChatHistorySource, ChatSearchTarget) -> Void) {
+        self.action = action
+    }
+
+    @MainActor
+    func callAsFunction(_ source: ChatHistorySource) { action(source, ChatSearchTarget(source)) }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool { true }
 }
 
 struct ThinkingTimeline: View {
@@ -14,6 +29,7 @@ struct ThinkingTimeline: View {
     /// still lay them out inline, to show every step in one screenshot.)
     @State private var showsSteps = false
     @Environment(\.timelineStartsExpanded) private var startsExpanded
+    @Environment(\.openChatHistory) private var openChatHistory
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -69,7 +85,11 @@ struct ThinkingTimeline: View {
                     if case .toolCall(let call) = step { TranscriptRules.foldedCard(for: call, in: turn) } else { nil }
                 TimelineStepRow(
                     step: step, card: card, isActive: isLive && index == turn.steps.count - 1,
-                    isLast: index == turn.steps.count - 1 && isLive, showSources: showSources)
+                    isLast: index == turn.steps.count - 1 && isLive, showSources: showSources,
+                    openHistory: openChatHistory == nil ? nil : { source in
+                        showsSteps = false
+                        openChatHistory?(source)
+                    })
             }
             if !isLive {
                 TimelineNode(isLast: true) {
@@ -121,6 +141,7 @@ private struct TimelineStepRow: View {
     let isActive: Bool
     let isLast: Bool
     let showSources: () -> Void
+    let openHistory: ((ChatHistorySource) -> Void)?
     @State private var openState: Bool?
     @Environment(\.timelineStartsExpanded) private var startsExpanded
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -217,6 +238,30 @@ private struct TimelineStepRow: View {
                 }
                 if pills.more > 0 {
                     MoreSitesPill(count: pills.more, open: showSources)
+                }
+            }
+        }
+        if let results = call.historyResults {
+            Text(verbatim: ToolPresentation.resultCountText(results.count))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            FlowLayout(spacing: 6) {
+                ForEach(results) { source in
+                    Button {
+                        openHistory?(source)
+                    } label: {
+                        Label {
+                            Text(verbatim: source.title).lineLimit(1)
+                        } icon: {
+                            Image(systemName: "bubble.left")
+                        }
+                        .font(.caption)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(.fill.tertiary, in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(openHistory == nil)
                 }
             }
         }

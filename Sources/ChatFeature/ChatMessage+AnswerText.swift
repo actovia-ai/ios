@@ -7,7 +7,7 @@ extension ChatMessage {
     ///
     /// Mirrors `extractPlainText()` otherwise: a plain string is returned as is, a block array
     /// contributes its `text` blocks joined with a newline, and every other block type (image,
-    /// toolCall, unknown) and any other content shape contributes nothing.
+    /// toolCall, file, unknown) and any other content shape contributes nothing.
     var answerText: String {
         switch content {
         case .string(let text):
@@ -15,14 +15,8 @@ extension ChatMessage {
         case .array(let blocks):
             return
                 blocks
-                .compactMap { block -> String? in
-                    guard case .object(let object) = block,
-                        case .string(let type)? = object["type"],
-                        type == "text",
-                        case .string(let text)? = object["text"]
-                    else { return nil }
-                    return text
-                }
+                .map(ContentBlock.init)
+                .compactMap { if case .text(let text) = $0 { text } else { nil } }
                 .joined(separator: "\n")
         default:
             return ""

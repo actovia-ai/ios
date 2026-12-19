@@ -246,6 +246,16 @@
     "aboutYou": {
       "label": "Más sobre usted",
       "placeholder": "Intereses, valores o preferencias a tener en cuenta"
+    },
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "Frecuencia de los bloques visuales o interactivos en las respuestas.",
+      "options": {
+        "auto": "Automático",
+        "more": "Más",
+        "less": "Menos",
+        "off": "Desactivado"
+      }
     }
   },
   "profile": {
@@ -346,6 +356,16 @@
       "retired": "retirado",
       "retiringOn": "Se retira el {{date}}",
       "retiredOn": "Retirado el {{date}}"
+    },
+    "bedrock": {
+      "region": {
+        "label": "Región de AWS",
+        "description": "Usa la región en la que puedes utilizar tu clave de API y tu modelo."
+      },
+      "model": {
+        "label": "ID del modelo o perfil de inferencia",
+        "description": "Copia el ID del modelo, el ID del perfil de inferencia o el ARN desde la consola de Amazon Bedrock."
+      }
     }
   },
   "tools": {
@@ -835,11 +855,11 @@
       },
       "autoCapture": {
         "label": "Capturar memorias",
-        "description": "Después de cada conversación, consolide los datos duraderos sobre usted (intereses, configuración, personas) en la memoria, actualizando las entradas existentes en lugar de duplicarlas."
+        "description": "Después de las conversaciones, guarda datos duraderos sobre usted, hechos pasados concretos y respuestas anteriores útiles. Las entradas relacionadas se actualizan cuando llega información nueva."
       },
       "useInChat": {
         "label": "Usar memoria en los chats",
-        "description": "Incorpora los recuerdos relacionados con tu mensaje cuando el asistente empieza a responder."
+        "description": "Incorpora los recuerdos relevantes y busca en chats anteriores cuando el asistente necesite detalles concretos."
       },
       "lcmEnabled": {
         "label": "Resumir conversaciones largas",
@@ -847,7 +867,7 @@
       },
       "contextWindowPercent": {
         "label": "Resumir al",
-        "description": "Empieza a resumir cuando una conversación ocupa este porcentaje de la ventana de contexto del modelo (50–95 %). Predeterminado: 75 %."
+        "description": "Empieza a resumir cuando una conversación ocupa este porcentaje de la ventana de contexto del modelo (30–95 %). Predeterminado: 40 %."
       },
       "freshTailSize": {
         "label": "Intercambios recientes palabra por palabra",
@@ -1089,7 +1109,8 @@
       "knowledgeBaseApiKey": "Clave de API de LightRAG",
       "s3AccessKeyId": "ID de clave de acceso de Amazon S3",
       "s3SecretAccessKey": "Clave de acceso secreta de Amazon S3",
-      "mcp": "Servidor MCP «{{server}}»: {{field}}"
+      "mcp": "Servidor MCP «{{server}}»: {{field}}",
+      "bedrockApiKey": "Clave de API de Amazon Bedrock"
     }
   },
   "examplePlaceholder": "p. ej., {{example}}"

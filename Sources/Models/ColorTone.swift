@@ -99,6 +99,17 @@ public enum ColorTone: String, CaseIterable, Sendable, Identifiable {
         ).components(in: .sRGB)
     }
 
+    /// The bubble's own text color: the light tone's ink mixed with the neutral foreground.
+    public func bubbleInk(_ scheme: Scheme) -> RGB {
+        if scheme == .dark { return .white }
+        if self == .neutral { return .black }
+        let ink = baseInk(.light)
+        return OKLCH(
+            lightness: ink.lightness * 0.70 + 0.145 * 0.30,
+            chroma: ink.chroma * 0.70, hue: ink.hue
+        ).components(in: .sRGB)
+    }
+
     /// The original swatches are still used for the map's independent day palette.
     public var reference: RGB? {
         switch self {

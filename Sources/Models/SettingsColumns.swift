@@ -74,7 +74,7 @@ public struct PersonalitySettings: Codable, Equatable, Sendable {
 }
 
 /// `settings.memory` (the desktop's `MemorySchema`). The two limits are stored unvalidated by the server, so they
-/// are carried as read; the page that edits them clamps (50–95, 2–24).
+/// are carried as read; the page that edits them clamps (30–95, 2–24).
 public struct MemorySettings: Codable, Equatable, Sendable {
     public var autoCapture: Bool
     public var useInChat: Bool
@@ -211,6 +211,9 @@ extension SettingsColumn where Value == ModelCatalog {
 extension SettingsColumn where Value == String {
     /// A text column, not jsonb: the value is the tone's raw name.
     public static var colorTone: Self { Self(name: "colorTone", keyPath: \.colorTone, emptyValue: ColorTone.neutral.rawValue) }
+    public static var interactiveUIIntensity: Self {
+        Self(name: "interactiveUIIntensity", keyPath: \.interactiveUIIntensity, emptyValue: "auto")
+    }
 }
 
 /// A column with the value to write, and how to apply it to a snapshot once the write succeeded.

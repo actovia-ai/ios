@@ -73,6 +73,9 @@
         "mondayNine": "Jeden Montag um 9:00 Uhr",
         "custom": "Benutzerdefiniert"
       }
+    },
+    "composer": {
+      "requestPrompt": "Hilf mir, diese Aufgabe zu planen: {{request}}"
     }
   },
   "chat": {
@@ -208,7 +211,7 @@
       "otherTool": "{{tool}} aufgerufen",
       "failed": "fehlgeschlagen",
       "details": "Argumente und Ergebnis",
-      "usage": "{{input}} ein · {{output}} aus · ${{cost}}",
+      "usage": "{{input}} ein · {{output}} aus",
       "error": "Angehalten: {{message}}",
       "interrupted": "Du hast diese Runde angehalten",
       "formerEmployee": "ehemaliger Mitarbeiter",
@@ -451,7 +454,11 @@
       "terminalFailed": "Terminal konnte nicht geöffnet werden",
       "stopFailed": "Konnte es nicht stoppen",
       "folderFailed": "Ordner konnte nicht geöffnet werden",
-      "inTerminal": "Im Terminal fortgesetzt — Actovia übernimmt beim nächsten Schritt wieder."
+      "inTerminal": "Im Terminal fortgesetzt — Actovia übernimmt beim nächsten Schritt wieder.",
+      "changedFiles": "Geänderte Dateien",
+      "latestPatch": "Letzter Patch",
+      "toolActivity": "Werkzeugaktivität",
+      "exitCode": "Exit-Code {{code}}"
     }
   },
   "monitor": {

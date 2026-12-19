@@ -71,8 +71,8 @@ struct MemorySettingsViewModelTests {
     }
 
     @Test(
-        "a stored threshold reads as the desktop means it: unset is 75, else rounded into 50–95",
-        arguments: [(nil, 75), (40.0, 50), (99.0, 95), (77.4, 77), (50.0, 50)] as [(Double?, Int)])
+        "a stored threshold reads as the desktop means it: unset is 40, else rounded into 30–95",
+        arguments: [(nil, 40), (20.0, 30), (35.0, 35), (40.0, 40), (99.0, 95), (77.4, 77), (50.0, 50)] as [(Double?, Int)])
     func percentReading(raw: Double?, expected: Int) {
         #expect(MemorySettingsViewModel.percent(from: raw) == expected)
     }

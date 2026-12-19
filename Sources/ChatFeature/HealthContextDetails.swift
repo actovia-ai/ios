@@ -92,6 +92,17 @@ enum HealthContextDetails {
                 return Duration.seconds(n * 3600).formatted(
                     .units(allowed: [.hours, .minutes], width: .abbreviated))
             }
+            if key == "waterCups" || key == "standHours" {
+                guard let count = Int(exactly: n), count >= 0 else { return nil }
+                if key == "waterCups" {
+                    return count == 1
+                        ? String(localized: "chat:health.cups", defaultValue: "\(count) cup")
+                        : String(localized: "chat:health.cups", defaultValue: "\(count) cups")
+                }
+                return count == 1
+                    ? String(localized: "chat:health.hours", defaultValue: "\(count) hour")
+                    : String(localized: "chat:health.hours", defaultValue: "\(count) hours")
+            }
             let unitKey =
                 switch key {
                 case "activeKcal", "kcalGoal": "chat:health.kcal"
@@ -99,8 +110,6 @@ enum HealthContextDetails {
                 case "restingHr", "restingHrBaseline": "chat:health.bpm"
                 case "respRate": "chat:health.perMin"
                 case "weightKg", "weightTrend30d": "chat:health.kg"
-                case "waterCups": if n == 1 { "chat:health.cups_one" } else { "chat:health.cups_other" }
-                case "standHours": if n == 1 { "chat:health.hours_one" } else { "chat:health.hours_other" }
                 default: ""
                 }
             return unitKey.isEmpty
@@ -111,8 +120,6 @@ enum HealthContextDetails {
                         fallback: [
                             "chat:health.kcal": "%@ kcal", "chat:health.ms": "%@ ms", "chat:health.bpm": "%@ bpm",
                             "chat:health.perMin": "%@/min", "chat:health.kg": "%@ kg",
-                            "chat:health.cups_one": "%@ cup", "chat:health.cups_other": "%@ cups",
-                            "chat:health.hours_one": "%@ hr", "chat:health.hours_other": "%@ hrs",
                         ][unitKey]), formatted)
         }
         if let string = raw as? String {

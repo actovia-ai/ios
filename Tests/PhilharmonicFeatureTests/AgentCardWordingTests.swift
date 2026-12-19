@@ -1,3 +1,4 @@
+import Foundation
 import Models
 import Testing
 
@@ -18,6 +19,18 @@ struct AgentCardWordingTests {
         let visible = AgentCardWording.visibleSteps(card)
         #expect(visible.hidden == 2)
         #expect(visible.shown.map(\.id) == ["3", "4", "5", "6", "7", "8"])
+    }
+
+    @Test("file changes and exit codes decode; the latest successful patch wins per path")
+    func changes() throws {
+        let data = Data(#"{"sessionId":"s","agentId":"a","runtime":"codex","projectName":"P","cwd":"/p","state":"done","steps":[{"id":"1","tool":"Write","summary":"/p/a.swift","status":"ok","changes":[{"path":"/p/a.swift","patch":"old"},{"path":"/p/b.swift"}]},{"id":"2","tool":"Edit","summary":"/p/a.swift","status":"ok","changes":[{"path":"/p/a.swift","patch":"new"}]},{"id":"3","tool":"Bash","summary":"failed","status":"error","exitCode":1,"changes":[{"path":"/p/c.swift","patch":"failed"}]}]}"#.utf8)
+        let card = try JSONDecoder().decode(AgentCard.self, from: data)
+        #expect(card.steps.last?.exitCode == 1)
+        #expect(AgentCardWording.changedFiles(card) == [
+            AgentCard.FileChange(path: "a.swift", patch: "new"),
+            AgentCard.FileChange(path: "b.swift"),
+        ])
+        #expect(step(1).changes == nil)
     }
 
     @Test("queued wins over the state; blocked reads as waiting, error as failed")

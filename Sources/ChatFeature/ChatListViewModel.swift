@@ -224,10 +224,14 @@ public final class ChatListViewModel {
         }
     }
 
+    public func linkedMemories(for chat: ChatSummary) async -> [LinkedMemory]? {
+        try? await apiClient.get("/api/v1/chat/\(chat.id)/linked-memories")
+    }
+
     /// True only when the server confirmed the delete. The row goes at once, as a star does, and comes back where it
     /// was when the computer refuses: waiting for it left the row on screen with nothing said.
     @discardableResult
-    public func delete(_ chat: ChatSummary) async -> Bool {
+    public func delete(_ chat: ChatSummary, deleteMemories: Bool = false) async -> Bool {
         guard canEdit else { return false }
         let chatIndex = chats.firstIndex { $0.id == chat.id }
         let favoriteIndex = favorites.firstIndex { $0.id == chat.id }
@@ -237,7 +241,8 @@ public final class ChatListViewModel {
         chats.removeAll { $0.id == chat.id }
         favorites.removeAll { $0.id == chat.id }
         do {
-            try await apiClient.delete("/api/v1/chat/\(chat.id)")
+            let query = deleteMemories ? [URLQueryItem(name: "deleteMemories", value: "true")] : []
+            try await apiClient.delete("/api/v1/chat/\(chat.id)", query: query)
             return true
         } catch {
             deletedIDs.remove(chat.id)

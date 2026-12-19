@@ -333,6 +333,9 @@ struct AppShell: View {
             .equatable()
             .id(activeChat.id)
             .environment(composerTools)
+            .environment(\.openChatHistory, OpenChatHistoryAction { source, target in
+                select(id: source.chatId, title: source.title, searchTarget: target)
+            })
             .environment(
                 \.openMemorySettings,
                 OpenMemorySettingsAction {

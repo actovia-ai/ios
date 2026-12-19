@@ -237,6 +237,33 @@ struct SettingsViewModelTests {
         #expect(vm.errorMessage == nil)
     }
 
+    @Test("Bedrock loads the selected model and region without attempting live model discovery")
+    func bedrockProvider() async throws {
+        let recorder = BodyRecorder()
+        serve(settings: #"{"id":"global","providerConfig":{"provider":"Amazon Bedrock","model":"us.anthropic.claude-sonnet"},"providers":{"bedrockApiKey":"•••• abcd","bedrockRegion":"us-east-1","futureField":"keep"}}"#, recorder: recorder)
+        let (vm, _) = makeViewModel()
+        await vm.loadSettings()
+        #expect(vm.selectedProvider == .amazonBedrock)
+        #expect(vm.modelText == "us.anthropic.claude-sonnet")
+        #expect(vm.bedrockRegionText == "us-east-1")
+        #expect(vm.savedKeyState == .saved(lastFour: "abcd"))
+        #expect(!vm.providerListsModels)
+        #expect(!vm.hasUnsavedChanges)
+        await vm.fetchModelsIfStale()
+        await vm.fetchModels()
+        #expect(vm.errorMessage == nil)
+        vm.bedrockRegionText = " us-west-2 "
+        #expect(await vm.save())
+        let body = try recorder.onlyJSONBody(for: "/api/v1/settings")
+        let selection = try #require(body["providerConfig"] as? [String: Any])
+        #expect(selection["provider"] as? String == "Amazon Bedrock")
+        #expect(selection["model"] as? String == "us.anthropic.claude-sonnet")
+        let providers = try #require(body["providers"] as? [String: Any])
+        #expect(providers["bedrockRegion"] as? String == "us-west-2")
+        #expect(providers["bedrockApiKey"] as? String == "•••• abcd")
+        #expect(providers["futureField"] as? String == "keep")
+    }
+
     @Test("fetchModels posts the provider and key, and populates availableModels from the live catalog")
     func fetchModelsPopulatesCatalog() async throws {
         let recorder = BodyRecorder()

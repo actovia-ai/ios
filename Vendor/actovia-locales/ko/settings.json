@@ -246,6 +246,16 @@
     "aboutYou": {
       "label": "나에 대해 더 알려주기",
       "placeholder": "관심사, 가치관, 또는 참고할 만한 선호 사항"
+    },
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "응답에 시각적 또는 상호작용 요소를 포함하는 빈도를 조절합니다.",
+      "options": {
+        "auto": "자동",
+        "more": "더 자주",
+        "less": "덜 자주",
+        "off": "끄기"
+      }
     }
   },
   "profile": {
@@ -346,6 +356,16 @@
       "retired": "지원 종료",
       "retiringOn": "{{date}}에 지원 종료 예정",
       "retiredOn": "{{date}}에 지원 종료됨"
+    },
+    "bedrock": {
+      "region": {
+        "label": "AWS 리전",
+        "description": "API 키와 모델을 사용할 수 있는 리전을 입력하세요."
+      },
+      "model": {
+        "label": "모델 ID 또는 추론 프로파일",
+        "description": "Amazon Bedrock 콘솔에서 모델 ID, 추론 프로파일 ID 또는 ARN을 복사하세요."
+      }
     }
   },
   "tools": {
@@ -831,11 +851,11 @@
       },
       "autoCapture": {
         "label": "메모리 자동 기록",
-        "description": "대화가 끝날 때마다 당신에 대한 지속적인 사실(관심사, 설정, 사람)을 메모리로 통합합니다 — 중복 생성 대신 기존 항목을 업데이트합니다."
+        "description": "대화 후 사용자에 관한 장기적인 사실, 구체적인 과거 사건, 유용한 이전 답변을 저장합니다. 새 정보가 생기면 관련 메모리를 업데이트합니다."
       },
       "useInChat": {
         "label": "채팅에서 메모리 사용",
-        "description": "어시스턴트가 답변을 시작할 때 메시지와 관련된 기억을 가져옵니다."
+        "description": "관련 메모리를 답변에 활용하고 구체적인 내용이 필요하면 이전 채팅을 검색합니다."
       },
       "lcmEnabled": {
         "label": "긴 대화 요약",
@@ -843,7 +863,7 @@
       },
       "contextWindowPercent": {
         "label": "요약 시작 지점",
-        "description": "대화가 모델 컨텍스트 창의 이 비율을 채우면 요약을 시작합니다(50–95%). 기본값: 75%."
+        "description": "대화가 모델 컨텍스트 창의 이 비율을 채우면 요약을 시작합니다(30–95%). 기본값: 40%."
       },
       "freshTailSize": {
         "label": "그대로 유지할 최근 대화",
@@ -1084,7 +1104,8 @@
       "knowledgeBaseApiKey": "LightRAG API 키",
       "s3AccessKeyId": "Amazon S3 액세스 키 ID",
       "s3SecretAccessKey": "Amazon S3 비밀 액세스 키",
-      "mcp": "MCP 서버 “{{server}}”: {{field}}"
+      "mcp": "MCP 서버 “{{server}}”: {{field}}",
+      "bedrockApiKey": "Amazon Bedrock API 키"
     }
   },
   "examplePlaceholder": "예: {{example}}"

@@ -8,13 +8,15 @@ public struct MemorySnapshot: JSONValueDecodable {
     public let summary: String
     public let details: [String]
     public let isActive: Bool
+    public let references: [MemoryReference]
 
-    public init(section: String, key: String, summary: String, details: [String], isActive: Bool = true) {
+    public init(section: String, key: String, summary: String, details: [String], isActive: Bool = true, references: [MemoryReference] = []) {
         self.section = section
         self.key = key
         self.summary = summary
         self.details = details
         self.isActive = isActive
+        self.references = references
     }
 
     public init?(json: JSONValue) {
@@ -22,19 +24,19 @@ public struct MemorySnapshot: JSONValueDecodable {
         self.init(
             section: fields.string("section") ?? MemorySection.topic.rawValue, key: key,
             summary: fields.string("summary") ?? "", details: fields.strings("details"),
-            isActive: fields.bool("isActive") ?? true)
+            isActive: fields.bool("isActive") ?? true, references: fields.list("references"))
     }
 
     /// An entry as it reads now, in the shape a change's `after` is compared with (the desktop's `snapshotOf`).
     public init(entry: MemoryEntry) {
         self.init(
             section: entry.section, key: entry.key, summary: entry.summary, details: entry.details,
-            isActive: entry.isActive)
+            isActive: entry.isActive, references: entry.references)
     }
 }
 
 extension MemorySnapshot: Encodable {
-    private enum CodingKeys: String, CodingKey { case section, key, summary, details, isActive }
+    private enum CodingKeys: String, CodingKey { case section, key, summary, details, isActive, references }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -43,6 +45,7 @@ extension MemorySnapshot: Encodable {
         try container.encode(summary, forKey: .summary)
         try container.encode(details, forKey: .details)
         try container.encode(isActive, forKey: .isActive)
+        if !references.isEmpty { try container.encode(references, forKey: .references) }
     }
 }
 

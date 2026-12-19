@@ -332,6 +332,10 @@ public actor ChatStreamManager {
             let interactiveUI: Int?
             let interactiveUIIcons: Bool?
             let interactiveUIChartSeries: Bool?
+            let interactiveUIComposition: Bool?
+            let interactiveUILayers: Bool?
+            let interactiveUIData: Bool?
+            let followUps: Bool?
         }
         request.httpBody = try? JSONEncoder().encode(
             Body(
@@ -339,7 +343,11 @@ public actor ChatStreamManager {
                 reasoningEffort: options.wireReasoningEffort, protocol: 2,
                 interactiveUI: options.deepResearch ? nil : 3,
                 interactiveUIIcons: options.deepResearch ? nil : true,
-                interactiveUIChartSeries: options.deepResearch ? nil : true))
+                interactiveUIChartSeries: options.deepResearch ? nil : true,
+                interactiveUIComposition: options.deepResearch ? nil : true,
+                interactiveUILayers: options.deepResearch ? nil : true,
+                interactiveUIData: options.deepResearch ? nil : true,
+                followUps: options.deepResearch ? nil : true))
         return request
     }
 }

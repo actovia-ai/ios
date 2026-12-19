@@ -73,6 +73,9 @@
         "mondayNine": "Toda segunda-feira às 9h",
         "custom": "Personalizado"
       }
+    },
+    "composer": {
+      "requestPrompt": "Ajude-me a agendar esta tarefa: {{request}}"
     }
   },
   "chat": {
@@ -208,7 +211,7 @@
       "otherTool": "Chamou {{tool}}",
       "failed": "falhou",
       "details": "Argumentos e resultado",
-      "usage": "{{input}} de entrada · {{output}} de saída · ${{cost}}",
+      "usage": "{{input}} de entrada · {{output}} de saída",
       "error": "Parado: {{message}}",
       "interrupted": "Você parou esta rodada",
       "formerEmployee": "ex-funcionário",
@@ -451,7 +454,11 @@
       "terminalFailed": "Não foi possível abrir o Terminal",
       "stopFailed": "Não foi possível parar",
       "folderFailed": "Não foi possível abrir a pasta",
-      "inTerminal": "Continuado no Terminal — o Actovia retoma na próxima etapa."
+      "inTerminal": "Continuado no Terminal — o Actovia retoma na próxima etapa.",
+      "changedFiles": "Arquivos alterados",
+      "latestPatch": "Último patch",
+      "toolActivity": "Atividade das ferramentas",
+      "exitCode": "Código de saída {{code}}"
     }
   },
   "monitor": {

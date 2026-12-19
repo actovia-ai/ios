@@ -318,6 +318,7 @@ struct MarkdownRunView: View, Equatable {
     @Environment(\.layoutDirection) private var direction
     @Environment(\.fontResolutionContext) private var fonts
     @Environment(\.markdownLineSpacingScale) private var lineSpacingScale
+    @Environment(\.markdownPrimaryInk) private var primaryInk
     @ScaledMetric(relativeTo: .caption2) private var scaledLabelSize = MarkdownChipMetrics.labelSize
     @ScaledMetric(relativeTo: .body) private var em: CGFloat = MarkdownFontSpec.bodySize
 
@@ -373,7 +374,7 @@ struct MarkdownRunView: View, Equatable {
 
     private func run(requests: [MarkdownIconRequest]) -> MarkdownRunText {
         var style = MarkdownTextStyle(
-            spec: .body, color: .label, alignment: MarkdownTextStyle.alignment(alignment, in: direction),
+            spec: .body, color: primaryInk, alignment: MarkdownTextStyle.alignment(alignment, in: direction),
             scaledLabelSize: scaledLabelSize, displayScale: displayScale,
             interfaceStyle: colorScheme == .dark ? .dark : .light, fonts: fonts)
         style.lineSpacingScale = lineSpacingScale

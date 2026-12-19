@@ -117,13 +117,15 @@ struct SecretsTests {
     func reentryNames() {
         #expect(SecretReentryName("providers.xAiApiKey") == .setting(.xAiApiKey))
         #expect(SecretReentryName.SettingSecret.xAiApiKey.provider == .xaiGrok)
+        #expect(SecretReentryName.SettingSecret.bedrockApiKey.provider == .amazonBedrock)
+        #expect(SecretDestinations.keyPath(for: .amazonBedrock) == "providers.bedrockApiKey")
         #expect(SecretReentryName.SettingSecret.braveApiKey.provider == nil)
         #expect(SecretReentryName("mcp:github:env.GITHUB_TOKEN") == .mcp(server: "github", field: "env.GITHUB_TOKEN"))
         #expect(SecretReentryName("mcp:a:b:headers.Authorization") == .mcp(server: "a:b", field: "headers.Authorization"))
         #expect(SecretReentryName("mcp:x:url") == .mcp(server: "x", field: "url"))
         #expect(SecretReentryName("mcp:x:command") == .unknown("mcp:x:command"))
         #expect(SecretReentryName("somethingNew") == .unknown("somethingNew"))
-        #expect(SecretReentryName.SettingSecret.allCases.count == 10)
+        #expect(SecretReentryName.SettingSecret.allCases.count == 11)
     }
 
     @Test("SECRET_REENTRY_REQUIRED carries params.field; numbers in params read as text")

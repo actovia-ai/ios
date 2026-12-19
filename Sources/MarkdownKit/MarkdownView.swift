@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Renders an assistant answer's markdown. One `MarkdownStreamModel` per view instance: while
 /// `isStreaming`, each new `text` re-parses only the changed tail and every settled block keeps its
@@ -60,6 +61,8 @@ extension EnvironmentValues {
     /// What the room between two lines of settled text is multiplied by: a user's message in its bubble sets its
     /// lines closer than an answer's.
     @Entry public var markdownLineSpacingScale: CGFloat = 1
+    /// The foreground of selectable Markdown text on its enclosing surface.
+    @Entry public var markdownPrimaryInk: UIColor = .label
 }
 
 /// A value wrapper keeps the environment from treating a raw closure as a changing dependency on every update.

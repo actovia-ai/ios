@@ -103,8 +103,12 @@ struct ColorToneAndCatalogTests {
     @Test("text reads on the bubble at 4.5:1 and better, in every tone")
     func textReadsOnTheSurface() {
         for tone in ColorTone.allCases {
-            #expect(ColorTone.contrast(.black, tone.surface(.light)) >= 4.5, "\(tone)")
-            #expect(ColorTone.contrast(.white, tone.surface(.dark)) >= 4.5, "\(tone)")
+            let light = tone.bubbleInk(.light)
+            #expect(ColorTone.contrast(light, tone.surface(.light)) >= 4.5, "\(tone)")
+            #expect(ColorTone.contrast(tone.bubbleInk(.dark), tone.surface(.dark)) >= 4.5, "\(tone)")
+            #expect(tone.bubbleInk(.dark) == .white)
+            if tone == .neutral { #expect(light == .black) }
+            else { #expect(light.red != light.green || light.green != light.blue) }
         }
     }
 

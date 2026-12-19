@@ -31,6 +31,16 @@ public final class GroupListViewModel {
         }
     }
 
+    /// The same search scope as the desktop: group titles and the latest message preview.
+    public func matchingGroups(_ query: String) -> [GroupConversation] {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return groups }
+        return groups.filter { group in
+            group.title.localizedCaseInsensitiveContains(text)
+                || group.latestMessage?.content.localizedCaseInsensitiveContains(text) == true
+        }
+    }
+
     /// The new group, at the top; nil when it could not be made.
     public func create(title: String, icon: String?) async -> GroupConversation? {
         do {

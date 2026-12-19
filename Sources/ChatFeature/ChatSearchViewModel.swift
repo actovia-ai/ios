@@ -119,6 +119,11 @@ public struct ChatSearchTarget: Equatable, Sendable {
         runId = snippet.runId
     }
 
+    init(_ source: ChatHistorySource) {
+        messageId = source.messageId
+        runId = source.runId
+    }
+
     func segmentID(in segments: [Segment]) -> String? {
         segments.first {
             switch $0 {

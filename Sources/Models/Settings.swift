@@ -96,6 +96,8 @@ public struct ProvidersConfig: Codable, Equatable, Sendable {
     public var azureOpenaiApiKey: String?
     public var azureOpenAiEndpoint: String?
     public var azureOpenAiApiVersion: String?
+    public var bedrockApiKey: String?
+    public var bedrockRegion: String?
     public var anthropicApiKey: String?
     public var anthropicBaseUrl: String?
     public var googleGeminiApiKey: String?
@@ -112,6 +114,8 @@ public struct ProvidersConfig: Codable, Equatable, Sendable {
         azureOpenaiApiKey: String? = nil,
         azureOpenAiEndpoint: String? = nil,
         azureOpenAiApiVersion: String? = nil,
+        bedrockApiKey: String? = nil,
+        bedrockRegion: String? = nil,
         anthropicApiKey: String? = nil,
         anthropicBaseUrl: String? = nil,
         googleGeminiApiKey: String? = nil,
@@ -126,6 +130,8 @@ public struct ProvidersConfig: Codable, Equatable, Sendable {
         self.azureOpenaiApiKey = azureOpenaiApiKey
         self.azureOpenAiEndpoint = azureOpenAiEndpoint
         self.azureOpenAiApiVersion = azureOpenAiApiVersion
+        self.bedrockApiKey = bedrockApiKey
+        self.bedrockRegion = bedrockRegion
         self.anthropicApiKey = anthropicApiKey
         self.anthropicBaseUrl = anthropicBaseUrl
         self.googleGeminiApiKey = googleGeminiApiKey
@@ -138,6 +144,7 @@ public struct ProvidersConfig: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case openaiApiKey, openaiBaseUrl, azureOpenaiApiKey, azureOpenAiEndpoint, azureOpenAiApiVersion
+        case bedrockApiKey, bedrockRegion
         case anthropicApiKey, anthropicBaseUrl, googleGeminiApiKey, googleGeminiBaseUrl, xAiApiKey, xAiBaseUrl
         case ollamaBaseUrl
     }
@@ -145,6 +152,7 @@ public struct ProvidersConfig: Codable, Equatable, Sendable {
     private static var fields: [(CodingKeys, WritableKeyPath<ProvidersConfig, String?>)] { [
         (.openaiApiKey, \.openaiApiKey), (.openaiBaseUrl, \.openaiBaseUrl), (.azureOpenaiApiKey, \.azureOpenaiApiKey),
         (.azureOpenAiEndpoint, \.azureOpenAiEndpoint), (.azureOpenAiApiVersion, \.azureOpenAiApiVersion),
+        (.bedrockApiKey, \.bedrockApiKey), (.bedrockRegion, \.bedrockRegion),
         (.anthropicApiKey, \.anthropicApiKey), (.anthropicBaseUrl, \.anthropicBaseUrl),
         (.googleGeminiApiKey, \.googleGeminiApiKey), (.googleGeminiBaseUrl, \.googleGeminiBaseUrl),
         (.xAiApiKey, \.xAiApiKey), (.xAiBaseUrl, \.xAiBaseUrl), (.ollamaBaseUrl, \.ollamaBaseUrl),
@@ -169,13 +177,14 @@ public struct ProvidersConfig: Codable, Equatable, Sendable {
         }
     }
 
-    /// The twelve key and address fields, in the schema's order.
+    /// The key and address fields, in the schema's order.
     public static var fieldKeyPaths: [WritableKeyPath<ProvidersConfig, String?>] { fields.map(\.1) }
 
     public func apiKey(for provider: AiProviders) -> String? {
         switch provider {
         case .openAiGpt: return openaiApiKey
         case .azureOpenAi: return azureOpenaiApiKey
+        case .amazonBedrock: return bedrockApiKey
         case .anthropicClaude: return anthropicApiKey
         case .googleGemini: return googleGeminiApiKey
         case .xaiGrok: return xAiApiKey
@@ -188,6 +197,7 @@ public struct ProvidersConfig: Codable, Equatable, Sendable {
         switch provider {
         case .openAiGpt: return openaiBaseUrl
         case .azureOpenAi: return azureOpenAiEndpoint
+        case .amazonBedrock: return nil
         case .anthropicClaude: return anthropicBaseUrl
         case .googleGemini: return googleGeminiBaseUrl
         case .xaiGrok: return xAiBaseUrl
@@ -200,6 +210,7 @@ public struct ProvidersConfig: Codable, Equatable, Sendable {
         switch provider {
         case .openAiGpt: copy.openaiBaseUrl = url
         case .azureOpenAi: copy.azureOpenAiEndpoint = url
+        case .amazonBedrock: break
         case .anthropicClaude: copy.anthropicBaseUrl = url
         case .googleGemini: copy.googleGeminiBaseUrl = url
         case .xaiGrok: copy.xAiBaseUrl = url
@@ -213,6 +224,7 @@ public struct ProvidersConfig: Codable, Equatable, Sendable {
         switch provider {
         case .openAiGpt: copy.openaiApiKey = key
         case .azureOpenAi: copy.azureOpenaiApiKey = key
+        case .amazonBedrock: copy.bedrockApiKey = key
         case .anthropicClaude: copy.anthropicApiKey = key
         case .googleGemini: copy.googleGeminiApiKey = key
         case .xaiGrok: copy.xAiApiKey = key
@@ -297,6 +309,8 @@ public struct SettingsSnapshot: Decodable, Sendable {
     /// The desktop's `colorTone` as stored; `ColorTone(stored:)` reads it. A scalar the phone may replace whole,
     /// so a value of another type is simply nil rather than an unreadable column.
     public var colorTone: String?
+    /// How often the model uses interactive visual blocks in its reply.
+    public var interactiveUIIntensity: String?
     /// ISO-8601 string (or nil = never backed up). Carried only so a write can echo it.
     public var lastBackupAt: String?
     /// Columns present in the row that could not be decoded: shown as unreadable, never written over.
@@ -311,6 +325,7 @@ public struct SettingsSnapshot: Decodable, Sendable {
         tools: ToolsSettings? = nil,
         modelCatalog: ModelCatalog? = nil,
         colorTone: String? = nil,
+        interactiveUIIntensity: String? = nil,
         lastBackupAt: String? = nil,
         unreadableColumns: Set<String> = []
     ) {
@@ -322,12 +337,13 @@ public struct SettingsSnapshot: Decodable, Sendable {
         self.tools = tools
         self.modelCatalog = modelCatalog
         self.colorTone = colorTone
+        self.interactiveUIIntensity = interactiveUIIntensity
         self.lastBackupAt = lastBackupAt
         self.unreadableColumns = unreadableColumns
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, providerConfig, providers, personality, memory, tools, modelCatalog, colorTone, lastBackupAt
+        case id, providerConfig, providers, personality, memory, tools, modelCatalog, colorTone, interactiveUIIntensity, lastBackupAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -350,6 +366,7 @@ public struct SettingsSnapshot: Decodable, Sendable {
         tools = column(ToolsSettings.self, .tools)
         modelCatalog = column(ModelCatalog.self, .modelCatalog)
         colorTone = container.lenient(String.self, forKey: .colorTone)
+        interactiveUIIntensity = column(String.self, .interactiveUIIntensity)
         lastBackupAt = container.lenient(String.self, forKey: .lastBackupAt)
         unreadableColumns = unreadable
     }

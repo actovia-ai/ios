@@ -73,6 +73,9 @@
         "mondayNine": "매주 월요일 오전 9시",
         "custom": "사용자 지정"
       }
+    },
+    "composer": {
+      "requestPrompt": "이 작업을 예약해 주세요: {{request}}"
     }
   },
   "chat": {
@@ -207,7 +210,7 @@
       "otherTool": "{{tool}} 호출함",
       "failed": "실패",
       "details": "인수와 결과",
-      "usage": "입력 {{input}} · 출력 {{output}} · ${{cost}}",
+      "usage": "입력 {{input}} · 출력 {{output}}",
       "error": "중지됨: {{message}}",
       "interrupted": "내가 이 라운드를 중지함",
       "formerEmployee": "이전 직원",
@@ -446,7 +449,11 @@
       "terminalFailed": "터미널을 열 수 없습니다",
       "stopFailed": "중지할 수 없습니다",
       "folderFailed": "폴더를 열 수 없습니다",
-      "inTerminal": "터미널에서 계속 중 — 다음 단계에서 Actovia가 다시 이어받습니다."
+      "inTerminal": "터미널에서 계속 중 — 다음 단계에서 Actovia가 다시 이어받습니다.",
+      "changedFiles": "변경된 파일",
+      "latestPatch": "최근 패치",
+      "toolActivity": "도구 활동",
+      "exitCode": "종료 코드 {{code}}"
     }
   },
   "monitor": {

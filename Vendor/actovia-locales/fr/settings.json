@@ -246,6 +246,16 @@
     "aboutYou": {
       "label": "En savoir plus sur vous",
       "placeholder": "Centres d'intérêt, valeurs ou préférences à prendre en compte"
+    },
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "Fréquence des blocs visuels ou interactifs dans les réponses.",
+      "options": {
+        "auto": "Auto",
+        "more": "Plus",
+        "less": "Moins",
+        "off": "Désactivé"
+      }
     }
   },
   "profile": {
@@ -346,6 +356,16 @@
       "retired": "retiré",
       "retiringOn": "Sera retiré le {{date}}",
       "retiredOn": "Retiré le {{date}}"
+    },
+    "bedrock": {
+      "region": {
+        "label": "Région AWS",
+        "description": "Utilisez la région dans laquelle votre clé d’API et votre modèle sont disponibles."
+      },
+      "model": {
+        "label": "Identifiant du modèle ou profil d’inférence",
+        "description": "Copiez l’identifiant du modèle, l’identifiant du profil d’inférence ou l’ARN depuis la console Amazon Bedrock."
+      }
     }
   },
   "tools": {
@@ -835,11 +855,11 @@
       },
       "autoCapture": {
         "label": "Capturer les mémoires",
-        "description": "Après chaque conversation, consolide en mémoire les faits durables vous concernant (centres d'intérêt, configuration, personnes) — en mettant à jour les entrées existantes plutôt qu'en les dupliquant."
+        "description": "Après les conversations, enregistre les faits durables vous concernant, les événements passés précis et les réponses antérieures utiles. Les entrées associées sont mises à jour avec les nouvelles informations."
       },
       "useInChat": {
         "label": "Utiliser la mémoire dans les conversations",
-        "description": "Intègre les souvenirs liés à votre message quand l’assistant commence à répondre."
+        "description": "Utiliser les souvenirs pertinents et rechercher dans les conversations précédentes lorsque des détails précis sont nécessaires."
       },
       "lcmEnabled": {
         "label": "Résumer les longues conversations",
@@ -847,7 +867,7 @@
       },
       "contextWindowPercent": {
         "label": "Résumer à",
-        "description": "Commence à résumer quand une conversation remplit cette part de la fenêtre de contexte du modèle (50–95 %). Par défaut : 75 %."
+        "description": "Commence à résumer quand une conversation remplit cette part de la fenêtre de contexte du modèle (30–95 %). Par défaut : 40 %."
       },
       "freshTailSize": {
         "label": "Échanges récents mot pour mot",
@@ -1089,7 +1109,8 @@
       "knowledgeBaseApiKey": "Clé API LightRAG",
       "s3AccessKeyId": "ID de clé d’accès Amazon S3",
       "s3SecretAccessKey": "Clé d’accès secrète Amazon S3",
-      "mcp": "Serveur MCP « {{server}} » : {{field}}"
+      "mcp": "Serveur MCP « {{server}} » : {{field}}",
+      "bedrockApiKey": "Clé API Amazon Bedrock"
     }
   },
   "examplePlaceholder": "ex. : {{example}}"

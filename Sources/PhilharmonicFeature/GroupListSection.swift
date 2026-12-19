@@ -20,6 +20,8 @@ public struct GroupListSection: View {
     let selection: PhilharmonicSelection
     let onSelect: (PhilharmonicSelection) -> Void
 
+    @State private var searchQuery = ""
+    @FocusState private var searchFocused: Bool
     @State private var renaming: GroupConversation?
     @State private var renameText = ""
     @State private var deleting: GroupConversation?
@@ -60,8 +62,16 @@ public struct GroupListSection: View {
                         .listRowSeparator(.hidden)
                 }
             }
-            ForEach(model.groups) { group in
-                row(for: group)
+            if !model.groups.isEmpty {
+                searchField
+                let matches = model.matchingGroups(searchQuery)
+                if matches.isEmpty {
+                    Text(String(localized: "philharmonic:chat.conversationList.searchNoMatch", defaultValue: "No groups match “\(searchQuery.trimmingCharacters(in: .whitespacesAndNewlines))”"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .listRowSeparator(.hidden)
+                }
+                ForEach(matches) { group in row(for: group) }
             }
         } header: {
             SidebarSectionHeader("ios:philharmonic.list.groups")
@@ -115,6 +125,32 @@ public struct GroupListSection: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: deletedTrigger)
     }
 
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("philharmonic:chat.conversationList.searchPlaceholder", text: $searchQuery)
+                .focused($searchFocused)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .accessibilityIdentifier("groupSearchField")
+            if !searchQuery.isEmpty {
+                Button {
+                    searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("ios:chat.search.clearButton")
+            }
+        }
+        .padding(10)
+        .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+        .listRowSeparator(.hidden)
+    }
+
     /// The desktop's group row (ISSUE-272/297): the emoji on its hue disc, the title and when it last spoke, the last
     /// message under them.
     private func row(for group: GroupConversation) -> some View {
@@ -140,6 +176,8 @@ public struct GroupListSection: View {
             }
         }
         .sidebarRow(isSelected: selection.groupId == group.id, menu: { menu(for: group) }) {
+            searchQuery = ""
+            searchFocused = false
             onSelect(.group(id: group.id, title: group.title))
         }
     }

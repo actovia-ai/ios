@@ -73,6 +73,9 @@
         "mondayNine": "Ogni lunedì alle 9:00",
         "custom": "Personalizzata"
       }
+    },
+    "composer": {
+      "requestPrompt": "Aiutami a pianificare questa attività: {{request}}"
     }
   },
   "chat": {
@@ -208,7 +211,7 @@
       "otherTool": "Ha chiamato {{tool}}",
       "failed": "non riuscito",
       "details": "Argomenti e risultato",
-      "usage": "{{input}} in ingresso · {{output}} in uscita · ${{cost}}",
+      "usage": "{{input}} in ingresso · {{output}} in uscita",
       "error": "Interrotto: {{message}}",
       "interrupted": "Hai interrotto questo turno",
       "formerEmployee": "ex dipendente",
@@ -451,7 +454,11 @@
       "terminalFailed": "Impossibile aprire il Terminale",
       "stopFailed": "Impossibile interromperlo",
       "folderFailed": "Impossibile aprire la cartella",
-      "inTerminal": "Continuato nel Terminale — Actovia riprende al passaggio successivo."
+      "inTerminal": "Continuato nel Terminale — Actovia riprende al passaggio successivo.",
+      "changedFiles": "File modificati",
+      "latestPatch": "Ultima patch",
+      "toolActivity": "Attività degli strumenti",
+      "exitCode": "Codice di uscita {{code}}"
     }
   },
   "monitor": {

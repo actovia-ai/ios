@@ -609,6 +609,10 @@ struct MapItineraryFullView: View {
     @State private var path: [String]
     @State private var position: MapCameraPosition
     @State private var visibleRegion: MapRegion?
+    @State private var visibleCamera: MapCamera?
+    @State private var shows3D = false
+    @State private var tourPlaying = false
+    @State private var tourStopID: String?
     @State private var detent: PresentationDetent
     @State private var sheetHeight: CGFloat = 0
     /// The floating bar's bottom edge and the status bar's height, both in the cover's own space — never the screen's.
@@ -629,7 +633,7 @@ struct MapItineraryFullView: View {
     private nonisolated static let space = "MapItineraryFullView"  // l10n:ignore: a coordinate space's name
     @ScaledMetric(relativeTo: .body) private var peekHeight: CGFloat = MapItineraryFullView.peekBase
 
-    init(model: MapItineraryCardModel, start: MapItineraryFocus) {
+    init(model: MapItineraryCardModel, start: MapItineraryFocus, initial3D: Bool = false, initialTour: Bool = false) {
         self.model = model
         self.start = start
         let day = model.days.indices.contains(start.dayIndex) ? start.dayIndex : 0
@@ -637,6 +641,8 @@ struct MapItineraryFullView: View {
         _path = State(initialValue: start.stopId.map { [$0] } ?? [])
         _detent = State(initialValue: start.stopId == nil ? .height(Self.peekBase) : .medium)
         _position = State(initialValue: Self.position(for: model.days.indices.contains(day) ? model.days[day].region : nil))
+        _shows3D = State(initialValue: initial3D || initialTour)
+        _tourPlaying = State(initialValue: initialTour)
     }
 
     private var day: MapItineraryCardModel.Day? { model.days.indices.contains(dayIndex) ? model.days[dayIndex] : nil }
@@ -648,6 +654,8 @@ struct MapItineraryFullView: View {
         Binding(
             get: { path.last },
             set: { id in
+                stopTour()
+                tourStopID = nil
                 path = id.map { [$0] } ?? []
                 if id != nil, detent == peek { detent = .medium }
             })
@@ -668,6 +676,12 @@ struct MapItineraryFullView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).maxY } action: {
                         topBarBottom = $0
                     }
+                if model.hasMap {
+                    mapToolRail
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .padding(.top, topBarBottom + 10)
+                        .padding(.trailing, 16)
+                }
             }
             .coordinateSpace(.named(Self.space))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { screenHeight = $0 }
@@ -684,16 +698,32 @@ struct MapItineraryFullView: View {
             }
         }
         .onChange(of: dayIndex) {
+            stopTour()
+            tourStopID = nil
             path = []
-            withAnimation(motion) { position = Self.position(for: day?.region) }
+            recenter()
         }
         .onChange(of: path) { _, path in
+            if let tourStopID, path.last == tourStopID { return }
+            stopTour()
+            tourStopID = nil
             guard let stop = model.stop(id: path.last), let coordinate = stop.coordinate else { return }
             withAnimation(motion) {
-                position = .region(MapRegionMath.centered(on: coordinate, keeping: visibleRegion ?? day?.region).mapKit)
+                if shows3D {
+                    position = .camera(MapCamera(centerCoordinate: coordinate.location, distance: 650, heading: visibleCamera?.heading ?? 0, pitch: 60))
+                } else {
+                    position = .region(MapRegionMath.centered(on: coordinate, keeping: visibleRegion ?? day?.region).mapKit)
+                }
             }
         }
-        .task { location.requestIfNeeded() }
+        .onChange(of: position.positionedByUser) { _, positionedByUser in
+            if positionedByUser { stopTour() }
+        }
+        .task(id: tourPlaying) { if tourPlaying { await runTour() } }
+        .task {
+            location.requestIfNeeded()
+            if shows3D && !tourPlaying { position = overviewPosition() }
+        }
         .sensoryFeedback(.success, trigger: copyCount)
         // The stops sheet over the map adds no title of its own: the trip is what is on screen.
         .screenTitle(ScreenTitles.join(model.title ?? ToolPresentation.displayName("map_itinerary"), enclosingTitle))
@@ -703,19 +733,158 @@ struct MapItineraryFullView: View {
         region.map { .region($0.mapKit) } ?? .automatic
     }
 
+    private func overviewPosition() -> MapCameraPosition {
+        guard let region = day?.region ?? model.region else { return .automatic }
+        guard shows3D else { return .region(region.mapKit) }
+        let span = max(region.latitudeDelta, region.longitudeDelta * cos(region.center.latitude * .pi / 180))
+        return .camera(MapCamera(centerCoordinate: region.center.location, distance: max(1800, span * 300_000), heading: 0, pitch: 50))
+    }
+
+    private func recenter() {
+        stopTour()
+        withAnimation(motion) { position = overviewPosition() }
+    }
+
+    private func zoom(by factor: Double) {
+        stopTour()
+        guard let camera = position.camera ?? visibleCamera else { return }
+        withAnimation(motion) {
+            position = .camera(MapCamera(centerCoordinate: camera.centerCoordinate, distance: min(25_000_000, max(80, camera.distance * factor)), heading: camera.heading, pitch: camera.pitch))
+        }
+    }
+
+    private func toggle3D() {
+        stopTour()
+        shows3D.toggle()
+        if let camera = position.camera ?? visibleCamera {
+            withAnimation(motion) {
+                position = .camera(MapCamera(centerCoordinate: camera.centerCoordinate, distance: camera.distance, heading: camera.heading, pitch: shows3D ? 60 : 0))
+            }
+        } else {
+            withAnimation(motion) { position = overviewPosition() }
+        }
+    }
+
+    private func stopTour() {
+        tourPlaying = false
+    }
+
+    private func runTour() async {
+        guard let stops = day?.mappedStops, !stops.isEmpty else { stopTour(); return }
+        shows3D = true
+        detent = peek
+        for stop in stops {
+            guard !Task.isCancelled, tourPlaying, let coordinate = stop.coordinate else { return }
+            tourStopID = stop.id
+            path = [stop.id]
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 2.2)) {
+                position = .camera(MapCamera(centerCoordinate: coordinate.location, distance: 650, heading: visibleCamera?.heading ?? 0, pitch: 60))
+            }
+            do { try await Task.sleep(for: .milliseconds(4500)) } catch { return }
+        }
+        if !Task.isCancelled { stopTour() }
+    }
+
+    private var mapToolRail: some View {
+        let available = max(0, screenHeight - topBarBottom - min(sheetHeight, screenHeight * 0.5) - 20)
+        return ViewThatFits(in: .vertical) {
+            VStack(spacing: 8) {
+                centerButton
+                if location.showsUserLocation { userLocationButton }
+                VStack(spacing: 0) {
+                    zoomInButton
+                    Divider()
+                    zoomOutButton
+                }
+                .fixedSize(horizontal: true, vertical: true)
+                .glassEffect(.regular, in: .capsule)
+                modeButton
+                tourButton
+            }
+            HStack(spacing: 6) {
+                centerButton
+                if location.showsUserLocation { userLocationButton }
+                HStack(spacing: 0) {
+                    zoomInButton
+                    Divider().frame(height: 24)
+                    zoomOutButton
+                }
+                .fixedSize(horizontal: true, vertical: true)
+                .glassEffect(.regular, in: .capsule)
+                modeButton
+                tourButton
+            }
+        }
+        .frame(maxHeight: max(44, available), alignment: .top)
+    }
+
+    private var centerButton: some View {
+        mapCircle { recenter() } label: {
+            Label {
+                Text("chat:mapItineraryCard.recenter")
+            } icon: {
+                Image(systemName: "location.north.line")
+                    .rotationEffect(.degrees(-(visibleCamera?.heading ?? 0)))
+            }
+            .labelStyle(.iconOnly)
+        }
+    }
+
+    private var userLocationButton: some View {
+        mapCircle {
+            stopTour()
+            position = .userLocation(fallback: overviewPosition())
+        } label: { Label("ios:chat.card.map.myLocation", systemImage: "location").labelStyle(.iconOnly) }
+    }
+
+    private var zoomInButton: some View {
+        mapGroupButton { zoom(by: 0.67) } label: { Label("chat:mapItineraryCard.zoomIn", systemImage: "plus").labelStyle(.iconOnly) }
+    }
+
+    private var zoomOutButton: some View {
+        mapGroupButton { zoom(by: 1.5) } label: { Label("chat:mapItineraryCard.zoomOut", systemImage: "minus").labelStyle(.iconOnly) }
+    }
+
+    private var modeButton: some View {
+        mapCircle { toggle3D() } label: {
+            if shows3D { Text(verbatim: "2D").font(.subheadline.weight(.medium)) }
+            else { Text(verbatim: "3D").font(.subheadline.weight(.medium)) }
+        }
+        .accessibilityLabel(shows3D ? Text("chat:mapItineraryCard.view2D") : Text("chat:mapItineraryCard.view3D"))
+    }
+
+    private var tourButton: some View {
+        mapCircle {
+            if tourPlaying { stopTour() } else { tourPlaying = true }
+        } label: {
+            if tourPlaying { Label("chat:mapItineraryCard.stopTour", systemImage: "pause.fill").labelStyle(.iconOnly) }
+            else { Label("chat:mapItineraryCard.playTour", systemImage: "play.fill").labelStyle(.iconOnly) }
+        }
+        .disabled(day?.mappedStops.isEmpty != false)
+    }
+
+    private func mapCircle<LabelContent: View>(action: @escaping () -> Void, @ViewBuilder label: () -> LabelContent) -> some View {
+        Button(action: action) { label().frame(width: 44, height: 44) }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+    }
+
+    private func mapGroupButton<LabelContent: View>(action: @escaping () -> Void, @ViewBuilder label: () -> LabelContent) -> some View {
+        Button(action: action) { label().frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+    }
+
     private func map(_ inks: [MapDayInk]) -> some View {
         Map(position: $position, selection: mapSelection) {
             if location.showsUserLocation { UserAnnotation() }
             itineraryMapContent(model, inks: inks, focusDay: dayIndex, showsTitles: true, casing: Color(.systemBackground))
         }
-        .mapStyle(.standard(elevation: .realistic, pointsOfInterest: .excludingAll))
+        .mapStyle(shows3D ? .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll) : .standard(elevation: .flat, pointsOfInterest: .excludingAll))
         .mapControls {
-            if location.showsUserLocation { MapUserLocationButton() }
-            MapCompass()
             MapScaleView()
-            MapPitchToggle()
         }
         .onMapCameraChange(frequency: .onEnd) { context in
+            visibleCamera = context.camera
             let region = context.region
             visibleRegion = MapRegion(
                 center: MapCoordinate(latitude: region.center.latitude, longitude: region.center.longitude),
@@ -791,20 +960,61 @@ struct MapItineraryFullView: View {
         .padding(.top, 4)
     }
 
+    @ViewBuilder
     private func stopsSheet(_ inks: [MapDayInk]) -> some View {
-        NavigationStack(path: $path) {
-            stopList(inks)
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: String.self) { id in
-                    if let stop = model.stop(id: id) {
-                        PlaceDetailPage(
-                            stop: stop, dayLabel: MapItineraryText.dayLabel(model.days[stop.dayIndex]),
-                            total: model.days[stop.dayIndex].stops.count, ink: inks[day: stop.dayIndex]
-                        ) { step in
-                            if let next = model.neighbour(of: stop.id, step: step) { path = [next.id] }
-                        }
+        if let stop = model.stop(id: tourStopID) {
+            let tourDay = model.days[stop.dayIndex]
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(verbatim: MapItineraryText.dayLabel(tourDay))
+                        .font(.footnote.weight(.semibold))
+                    Spacer()
+                    Text(verbatim: MapItineraryText.pagination(stop.number, tourDay.stops.count))
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                    Button {
+                        stopTour()
+                        tourStopID = nil
+                        path = []
+                    } label: {
+                        Label("common:action.close", systemImage: "xmark").labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(minWidth: 36, minHeight: 36)
+                }
+                .padding(.horizontal, 16)
+                Button {
+                    stopTour()
+                    tourStopID = nil
+                    detent = .medium
+                } label: {
+                    HStack(spacing: 0) {
+                        MapStopRow(stop: stop, ink: inks[day: stop.dayIndex])
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .padding(.trailing, 20)
                     }
                 }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 10)
+            .frame(maxHeight: .infinity, alignment: .top)
+        } else {
+            NavigationStack(path: $path) {
+                stopList(inks)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: String.self) { id in
+                        if let stop = model.stop(id: id) {
+                            PlaceDetailPage(
+                                stop: stop, dayLabel: MapItineraryText.dayLabel(model.days[stop.dayIndex]),
+                                total: model.days[stop.dayIndex].stops.count, ink: inks[day: stop.dayIndex]
+                            ) { step in
+                                if let next = model.neighbour(of: stop.id, step: step) { path = [next.id] }
+                            }
+                        }
+                    }
+            }
         }
     }
 

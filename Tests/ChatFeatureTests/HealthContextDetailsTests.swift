@@ -17,6 +17,14 @@ struct HealthContextDetailsTests {
         #expect(sections[0].rows.last?.value == "07:10")
     }
 
+    @Test("health counts use the shared pluralized cup and hour strings")
+    func counts() {
+        let single = HealthContextDetails.sections(json: #"{"activity":{"standHours":1},"body":{"waterCups":1}}"#)
+        let multiple = HealthContextDetails.sections(json: #"{"activity":{"standHours":5},"body":{"waterCups":2}}"#)
+        #expect(single.flatMap(\.rows).map(\.value) == ["1 hour", "1 cup"])
+        #expect(multiple.flatMap(\.rows).map(\.value) == ["5 hours", "2 cups"])
+    }
+
     @Test("bad payloads and unsupported values safely render no details")
     func invalid() {
         #expect(HealthContextDetails.sections(json: "invalid").isEmpty)

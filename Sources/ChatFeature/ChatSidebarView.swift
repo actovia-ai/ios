@@ -198,6 +198,8 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
     /// The chat a delete is waiting on the person to confirm (ISSUE-112): a menu released on Delete by a dragging
     /// finger used to delete at once.
     @State private var deletingChat: ChatSummary?
+    @State private var pendingDeleteID: String?
+    @State private var linkedMemories: [LinkedMemory]?
     /// Bumped when a conversation's id has been put on the pasteboard: the only sign that it was.
     @State private var copiedTrigger = 0
     /// Raised by a tap on a chat that was never stored on this iPhone while the computer is away.
@@ -419,10 +421,15 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
                 titleVisibility: .visible,
                 presenting: deletingChat
             ) { chat in
-                Button("common:action.delete", role: .destructive) { delete(chat) }
+                if let linkedMemories, !linkedMemories.isEmpty {
+                    Button("chat:sidebar.deleteDialog.keepMemories", role: .destructive) { delete(chat) }
+                    Button("chat:sidebar.deleteDialog.deleteMemories", role: .destructive) { delete(chat, deleteMemories: true) }
+                } else {
+                    Button("common:action.delete", role: .destructive) { delete(chat) }
+                }
                 Button("common:action.cancel", role: .cancel) {}
             } message: { chat in
-                Text(ChatDeleteConfirmation.message(for: chat))
+                Text(ChatDeleteConfirmation.message(for: chat, linkedMemories: linkedMemories))
             }
             // Haptics: the causal event only — the alert's own appearance, and a delete once the
             // row is actually gone (apple-design §13). Neither fires for the tap that opens the
@@ -498,7 +505,7 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
             }
             if list.canEdit {
                 Button {
-                    deletingChat = chat
+                    beginDelete(chat)
                 } label: {
                     Text("common:action.delete")
                 }
@@ -543,7 +550,7 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
                 title: String(localized: "common:action.delete", defaultValue: "Delete"),
                 image: UIImage(systemName: "trash"),
                 attributes: list.canEdit ? .destructive : [.destructive, .disabled]
-            ) { _ in deletingChat = chat },
+            ) { _ in beginDelete(chat) },
         ])
     }
 
@@ -561,9 +568,20 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
         copiedTrigger += 1
     }
 
-    private func delete(_ chat: ChatSummary) {
+    private func beginDelete(_ chat: ChatSummary) {
+        pendingDeleteID = chat.id
         Task {
-            if await list.delete(chat) {
+            let references = await list.linkedMemories(for: chat)
+            guard pendingDeleteID == chat.id else { return }
+            pendingDeleteID = nil
+            linkedMemories = references
+            deletingChat = chat
+        }
+    }
+
+    private func delete(_ chat: ChatSummary, deleteMemories: Bool = false) {
+        Task {
+            if await list.delete(chat, deleteMemories: deleteMemories) {
                 deletedTrigger += 1
                 onDeleteChat(chat.id)
             }
@@ -890,5 +908,20 @@ enum ChatDeleteConfirmation {
             comment:
                 "Message of the confirmation before deleting a chat from the sidebar's long-press menu. %@ is the chat's title."
         )
+    }
+
+    static func message(for chat: ChatSummary, linkedMemories: [LinkedMemory]?) -> String {
+        var result = message(for: chat)
+        guard let linkedMemories else {
+            return result + "\n\n" + String(localized: "chat:sidebar.deleteDialog.linkedMemoryLoadFailed", defaultValue: "Could not check linked memories. Deleting this chat will keep its memories.")
+        }
+        guard !linkedMemories.isEmpty else { return result }
+        let count = String(linkedMemories.count)
+        result += "\n\n" + String(localized: "chat:sidebar.deleteDialog.linkedMemories", defaultValue: "Linked memories (\(count))")
+        let shared = String(linkedMemories.filter(\.shared).count)
+        if linkedMemories.contains(where: \.shared) {
+            result += "\n" + String(localized: "chat:sidebar.deleteDialog.sharedMemories", defaultValue: "\(shared) of these memories are also linked to other chats. They will be deleted too.")
+        }
+        return result
     }
 }

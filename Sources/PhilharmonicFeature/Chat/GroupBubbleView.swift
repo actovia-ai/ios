@@ -27,7 +27,10 @@ struct GroupBubbleView: View, Equatable {
         case .user:
             UserBubble(
                 text: bubble.text, messageId: bubble.id,
-                images: bubble.attachments.filter { $0.contentType.hasPrefix("image/") }.map(\.url))
+                images: bubble.attachments.filter { $0.contentType.hasPrefix("image/") }.map(\.url),
+                files: bubble.attachments.filter { !$0.contentType.hasPrefix("image/") }.map {
+                    ChatFileAttachment(name: $0.name, contentType: $0.contentType)
+                })
         case .system:
             VStack(spacing: 4) {
                 Text(bubble.text)

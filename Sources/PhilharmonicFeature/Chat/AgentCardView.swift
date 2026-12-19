@@ -7,9 +7,10 @@ import SwiftUI
 struct AgentCardView: View {
     let card: AgentCard
     let model: GroupChatViewModel
+    @State private var activityExpanded = false
 
     var body: some View {
-        let visible = AgentCardWording.visibleSteps(card)
+        let files = AgentCardWording.changedFiles(card)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Text(
@@ -29,29 +30,49 @@ struct AgentCardView: View {
                 .layoutPriority(1)
             }
             .font(.caption)
-            if !visible.shown.isEmpty {
-                VStack(alignment: .leading, spacing: 3) {
-                    if visible.hidden > 0 {
-                        Text(Self.moreSteps(visible.hidden))
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(visible.shown) { step in
-                        HStack(spacing: 6) {
-                            stepGlyph(step.status)
-                            Text(verbatim: AgentCardWording.cliToolLabel(step.tool))
-                                .fontWeight(.medium)
-                                .layoutPriority(1)
-                            if !step.summary.isEmpty {
-                                Text(verbatim: AgentCardWording.relativeSummary(step.summary, cwd: card.cwd))
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
+            if !files.isEmpty {
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(files) { file in
+                            if let patch = file.patch, !patch.isEmpty {
+                                DisclosureGroup {
+                                    MarkdownCodeBlockView(language: "diff", code: patch)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(verbatim: file.path).font(.caption.monospaced())
+                                        Text("philharmonic:agents.card.latestPatch").font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                }
+                            } else {
+                                Text(verbatim: file.path).font(.caption.monospaced())
                             }
                         }
                     }
+                    .padding(.top, 5)
+                } label: {
+                    HStack {
+                        Text("philharmonic:agents.card.changedFiles")
+                        Text(files.count.formatted()).foregroundStyle(.secondary)
+                    }
+                    .font(.caption.weight(.medium))
                 }
-                .font(.caption)
+            }
+            if !card.steps.isEmpty {
+                DisclosureGroup(isExpanded: $activityExpanded) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(card.steps) { step in stepRow(step, compact: false) }
+                    }
+                    .padding(.top, 5)
+                } label: {
+                    HStack {
+                        Text("philharmonic:agents.card.toolActivity")
+                        Text(card.steps.count.formatted()).foregroundStyle(.secondary)
+                    }
+                    .font(.caption.weight(.medium))
+                }
+                if !activityExpanded, card.state == .working, let latest = card.steps.last {
+                    stepRow(latest, compact: true)
+                }
             }
             let text = (card.blocks + [card.pending]).filter {
                 !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -95,14 +116,27 @@ struct AgentCardView: View {
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.separator))
     }
 
-    /// The catalog picks the plural form; the branch only gives the English its singular.
-    private static func moreSteps(_ count: Int) -> String {
-        if count == 1 {
-            return String(
-                localized: "philharmonic:agents.card.moreSteps", defaultValue: "\(count) earlier step")
+    private func stepRow(_ step: AgentCard.Step, compact: Bool) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            stepGlyph(step.status)
+            Text(verbatim: AgentCardWording.cliToolLabel(step.tool))
+                .fontWeight(.medium)
+                .layoutPriority(1)
+            if !step.summary.isEmpty {
+                Text(verbatim: AgentCardWording.relativeSummary(step.summary, cwd: card.cwd))
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(compact ? 1 : nil)
+                    .truncationMode(.middle)
+            }
+            if let code = step.exitCode {
+                Text(String(localized: "philharmonic:agents.card.exitCode", defaultValue: "Exit \(String(code))"))
+                    .foregroundStyle(step.status == .error ? Color.red : Color.secondary)
+                    .monospacedDigit()
+                    .fixedSize()
+            }
         }
-        return String(
-            localized: "philharmonic:agents.card.moreSteps", defaultValue: "\(count) earlier steps")
+        .font(.caption)
     }
 
     @ViewBuilder private var stateText: some View {
@@ -118,7 +152,9 @@ struct AgentCardView: View {
 
     @ViewBuilder private func stepGlyph(_ status: AgentCard.Step.Status) -> some View {
         switch status {
-        case .running: ProgressView().controlSize(.mini)
+        case .running:
+            if card.state == .working { ProgressView().controlSize(.mini) }
+            else { Image(systemName: "stop.circle").foregroundStyle(.secondary) }
         case .ok: Image(systemName: "checkmark").foregroundStyle(.green)
         case .error: Image(systemName: "xmark").foregroundStyle(.red)
         case .unknown: Image(systemName: "circle").foregroundStyle(.secondary)

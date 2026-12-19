@@ -19,6 +19,7 @@
     "map_itinerary",
     "read_file",
     "recall",
+    "search_chat_history",
     "search_knowledge_base",
     "start_background",
     "terminal",

@@ -46,6 +46,8 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
         public internal(set) var status: Status
         public internal(set) var errorText: String?
         public internal(set) var results: [CitationSource]
+        /// Original chat messages, distinct from web citations. Nil for other tools.
+        public internal(set) var historyResults: [ChatHistorySource]?
 
         public var isPending: Bool { status == .pending }
         public var isError: Bool { status == .failed }
@@ -54,7 +56,7 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
         public init(
             id: String, name: String, argumentSummary: String? = nil, codeArgument: String? = nil,
             itinerary: ItineraryScale? = nil, status: Status = .succeeded, errorText: String? = nil,
-            results: [CitationSource] = []
+            results: [CitationSource] = [], historyResults: [ChatHistorySource]? = nil
         ) {
             self.id = id
             self.name = name
@@ -64,6 +66,7 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
             self.status = status
             self.errorText = errorText
             self.results = results
+            self.historyResults = historyResults
         }
     }
 
@@ -139,6 +142,7 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
     public let body: String
     /// The blocks' cards, in their order.
     public let toolCards: [ToolCard]
+    let followUps: [FollowUp]
     public let pendingToolCalls: [PendingToolCall]
     public let sources: [CitationSource]
     public internal(set) var citations: [CitationSource]
@@ -172,7 +176,14 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
         durationMs: Int? = nil, timestampMs: Double? = nil, error: String? = nil, hasContent: Bool? = nil,
         occurrence: Int = 1, foot: RunFoot = RunFoot()
     ) {
-        let blocks = Block.numbered(blocks)
+        var blocks = Block.numbered(blocks)
+        var followUps: [FollowUp] = []
+        if case .text(let last)? = blocks.last {
+            let split = FollowUp.split(last.text)
+            followUps = split.actions
+            if split.body.isEmpty { blocks.removeLast() }
+            else { blocks[blocks.count - 1] = .text(TextBlock(id: last.id, text: split.body)) }
+        }
         let body = blocks.compactMap { if case .text(let text) = $0 { text.text } else { nil } }
             .joined(separator: TextBlock.separator)
         let toolCards = blocks.compactMap { if case .card(let card) = $0 { card } else { nil } }
@@ -182,6 +193,7 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
         self.blocks = blocks
         self.body = body
         self.toolCards = toolCards
+        self.followUps = followUps
         self.pendingToolCalls = pendingToolCalls
         self.sources = sources
         self.citations = citations ?? sources

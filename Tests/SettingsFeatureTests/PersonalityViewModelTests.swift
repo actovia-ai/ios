@@ -54,6 +54,35 @@ struct PersonalityViewModelTests {
         #expect(vm.hasChanges == false)
     }
 
+    @Test("Interactive UI frequency is a separate desktop column and saving it keeps personality intact")
+    func saveInteractiveUI() async throws {
+        let server = SettingsPageTestServer(rows: [#"{"id":"global","interactiveUIIntensity":"less","personality":{"nickname":"Y"}}"#])
+        let vm = PersonalityViewModel(store: server.makeStore())
+        await vm.load()
+        #expect(vm.interactiveUIIntensity == "less")
+        vm.interactiveUIIntensity = "off"
+        #expect(vm.hasChanges)
+        #expect(await vm.save())
+        let body = try server.onlyPostBody()
+        #expect(Set(body.keys) == ["id", "lastBackupAt", "interactiveUIIntensity"])
+        #expect(body["interactiveUIIntensity"] as? String == "off")
+        #expect(vm.nickname == "Y")
+        #expect(!vm.hasChanges)
+    }
+
+    @Test("saving both settings writes the latest personality and intensity together")
+    func saveInteractiveUIWithPersonality() async throws {
+        let server = SettingsPageTestServer(rows: [#"{"id":"global","interactiveUIIntensity":"auto","personality":{"nickname":"Y"}}"#])
+        let vm = PersonalityViewModel(store: server.makeStore())
+        await vm.load()
+        vm.nickname = "Leo"
+        vm.interactiveUIIntensity = "more"
+        #expect(await vm.save())
+        let body = try server.onlyPostBody()
+        #expect(body["interactiveUIIntensity"] as? String == "more")
+        #expect((body["personality"] as? [String: Any])?["nickname"] as? String == "Leo")
+    }
+
     @Test("save re-reads the column first: what the desktop changed since the load is kept, the user's edits win")
     func saveIsReadModifyWrite() async throws {
         let server = SettingsPageTestServer(rows: [Self.row])
@@ -139,6 +168,7 @@ struct PersonalityViewModelTests {
             "default", "professional", "friendly", "candid", "quirky", "efficient", "cynical",
         ])
         #expect(PersonalityViewModel.levels == ["default", "more", "less"])
+        #expect(PersonalityViewModel.interactiveUIIntensities == ["auto", "more", "less", "off"])
     }
 
     @Test("save before a load refuses and sends nothing")

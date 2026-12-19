@@ -268,6 +268,64 @@ struct InteractiveFence: Equatable, Sendable {
     }
 }
 
+/// The optional final suggestions emitted by the chat model. Like the desktop, strip the reserved fence from
+/// the answer as soon as it opens, and expose only a validated, complete list of actions.
+struct FollowUp: Equatable, Sendable {
+    enum Kind: String, Sendable { case prompt, schedule }
+    let kind: Kind
+    let text: String
+
+    static func split(_ markdown: String) -> (body: String, actions: [FollowUp]) {
+        guard markdown.contains("actovia-follow-ups") else { return (markdown, []) }  // l10n:ignore: protocol
+        let lines = JSText.unixLines(markdown).split(separator: JSText.lf, omittingEmptySubsequences: false).map(Array.init)
+        let opening = Array("```actovia-follow-ups".utf16)  // l10n:ignore: protocol
+        let tick: UInt16 = 0x60
+        var open: (unit: UInt16, length: Int)?
+        for (index, line) in lines.enumerated() {
+            let run = InteractiveFence.fenceRun(line)
+            if let current = open {
+                if let run, run.unit == current.unit, run.length >= current.length, JSText.isFenceBlank(run.rest) {
+                    open = nil
+                }
+                continue
+            }
+            guard JSText.trimmingFenceBlanks(line[...]).elementsEqual(opening) else {
+                if let run { open = (run.unit, run.length) }
+                continue
+            }
+            let tail = lines.dropFirst(index + 1)
+            let body = JSText.string(JSText.trimmingEnd(Array(lines.prefix(index).joined(separator: [JSText.lf]))[...]))
+            guard let close = tail.firstIndex(where: { line in
+                line.first == tick && InteractiveFence.fenceRun(line).map { $0.unit == tick && JSText.isFenceBlank($0.rest) } == true
+            }) else { return (body, []) }
+            guard tail.dropFirst(close - tail.startIndex + 1).allSatisfy({ $0.allSatisfy(JSText.isWhitespace) }) else {
+                return (markdown, [])
+            }
+            let json = JSText.string(Array(tail[..<close].joined(separator: [JSText.lf])))
+            return (body, parse(json))
+        }
+        return (markdown, [])
+    }
+
+    private static func parse(_ json: String) -> [FollowUp] {
+        guard json.utf16.count <= 1600,
+            let entries = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [[String: String]],
+            (1...3).contains(entries.count)
+        else { return [] }
+        var actions: [FollowUp] = []
+        for entry in entries {
+            guard entry.count == 2, let raw = entry["type"], let kind = Kind(rawValue: raw),
+                let text = entry["text"], (1...220).contains(text.utf16.count),
+                !text.utf16.contains(JSText.lf), !text.utf16.contains(JSText.cr)
+            else { return [] }
+            let trimmed = JSText.string(JSText.trim(Array(text.utf16)[...]))
+            guard !trimmed.isEmpty else { return [] }
+            actions.append(FollowUp(kind: kind, text: trimmed))
+        }
+        return JSText.distinct(actions.map(\.text)) ? actions : []
+    }
+}
+
 /// JavaScript's string rules where the wire depends on them: equality and lengths in UTF-16 code units (Swift's
 /// `String ==` treats canonically equivalent text as equal; JS does not), and `\s` / `trim()`'s whitespace.
 enum JSText {

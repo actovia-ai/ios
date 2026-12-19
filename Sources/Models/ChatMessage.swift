@@ -75,6 +75,10 @@ public struct ChatMessage: Codable, Equatable, Sendable, Identifiable {
         return role == "assistant" ? ThinkingTags.split(blocks) : blocks
     }
 
+    public var fileAttachments: [ChatFileAttachment] {
+        contentBlocks.compactMap { if case .file(let file) = $0 { file } else { nil } }
+    }
+
     /// Builds a freshly-composed outgoing user message — the shape the composer
     /// hands to `ChatStreamManager.send`. Every other `ChatMessage` in a
     /// conversation was decoded from the server and must never be constructed

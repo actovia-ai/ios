@@ -10,8 +10,8 @@ import Observation
 @Observable
 public final class MemorySettingsViewModel {
     /// `contextWindowPercent`: the schema's range and the desktop's default (`chat.ts`).
-    public static let percentRange = 50...95
-    public static let defaultPercent = 75
+    public static let percentRange = 30...95
+    public static let defaultPercent = 40
     /// `freshTailSize` counts runs; the range and default of the desktop's `freshTailRuns()`.
     public static let freshTailRange = 2...24
     public static let defaultFreshTail = 6
@@ -103,7 +103,7 @@ public final class MemorySettingsViewModel {
         return write { $0.lcmEnabled = on }
     }
 
-    /// Clamped to 50–95, as the desktop's form only accepts.
+    /// Clamped to 30–95, as the desktop's form only accepts.
     @discardableResult
     public func setContextWindowPercent(_ value: Int) -> Task<Void, Never>? {
         let clamped = Self.clamp(value, to: Self.percentRange)

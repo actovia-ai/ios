@@ -5,7 +5,8 @@ import UIKit
 
 /// The map itinerary card is real now: this group draws `MapItineraryCard` from `ToolCard`s built the way the
 /// transcript builds them. `-CardPrototypesMapFull <stop id>|day` opens the full-screen map of the Kyoto fixture at
-/// launch (`day` for no stop), for screenshots.
+/// launch (`day` for no stop), for screenshots. `-CardPrototypesMap3D` opens it in 3D and
+/// `-CardPrototypesMapTour` plays the day's tour.
 struct ProtoMapItinerarySection: View {
     @State private var launchFocus: MapItineraryFocus?
 
@@ -82,9 +83,15 @@ struct ProtoMapItinerarySection: View {
             }
         }
         .fullScreenCover(item: $launchFocus) { focus in
-            // `-CardPrototypesMapFull week`: the seven-day Phuket trip instead of Kyoto.
-            if let details = MapItineraryDetails(json: Self.fullLaunch == "week" ? ProtoFixtures.phuket : ProtoFixtures.kyoto) {
-                MapItineraryFullView(model: MapItineraryCardModel(details), start: focus)
+            let fixture = switch Self.fullLaunch {
+            case "week": ProtoFixtures.phuket
+            case "vienna": ProtoFixtures.vienna
+            default: ProtoFixtures.kyoto
+            }
+            if let details = MapItineraryDetails(json: fixture) {
+                MapItineraryFullView(model: MapItineraryCardModel(details), start: focus,
+                    initial3D: ProcessInfo.processInfo.arguments.contains("-CardPrototypesMap3D"),
+                    initialTour: ProcessInfo.processInfo.arguments.contains("-CardPrototypesMapTour"))
                     .environment(\.placePhotoLoader, Self.photos)
             }
         }
@@ -92,7 +99,7 @@ struct ProtoMapItinerarySection: View {
         .task {
             guard let launch = Self.fullLaunch else { return }
             try? await Task.sleep(for: .milliseconds(600))
-            launchFocus = MapItineraryFocus(dayIndex: launch.hasPrefix("d1") ? 1 : 0, stopId: launch == "day" || launch == "week" ? nil : launch)
+            launchFocus = MapItineraryFocus(dayIndex: launch.hasPrefix("d1") ? 1 : 0, stopId: ["day", "week", "vienna"].contains(launch) ? nil : launch)
         }
     }
 }

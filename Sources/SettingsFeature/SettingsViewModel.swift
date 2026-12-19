@@ -78,7 +78,7 @@ public final class SettingsViewModel {
     /// Ollama runs unauthenticated: `ProvidersSchema` has only `ollamaBaseUrl`, no key.
     public var providerUsesApiKey: Bool { selectedProvider != .ollama }
     /// The desktop has no model-list call for Azure: its model is the deployment name, typed.
-    public var providerListsModels: Bool { selectedProvider != .azureOpenAi }
+    public var providerListsModels: Bool { selectedProvider != .azureOpenAi && selectedProvider != .amazonBedrock }
     public var canFetchModels: Bool { providerListsModels && (!providerUsesApiKey || effectiveApiKey != nil) }
 
     /// What the key field stands for: a typed key, or the saved one (its mask, which the computer resolves itself).
@@ -155,6 +155,11 @@ public final class SettingsViewModel {
             workingProviders = workingProviders.settingBaseUrl(newValue, for: selectedProvider)
             keyReentryMessage = nil
         }
+    }
+
+    public var bedrockRegionText: String {
+        get { workingProviders.bedrockRegion ?? "" }
+        set { workingProviders.bedrockRegion = newValue }
     }
 
     public var azureApiVersionText: String {
@@ -342,6 +347,7 @@ public final class SettingsViewModel {
     /// Fetches the selected provider's list (the desktop's Refresh) and stores it in `settings.modelCatalog`, as the
     /// desktop does, so the next visit, here or there, opens with it. A quiet fetch reports no error.
     public func fetchModels(quietly: Bool = false) async {
+        guard providerListsModels else { return }
         isLoadingModels = true
         if !quietly { errorMessage = nil }
         refreshedModelCount = nil
@@ -433,6 +439,7 @@ public final class SettingsViewModel {
             result = result.settingBaseUrl(url, for: provider)
         }
         result.azureOpenAiApiVersion = Self.normalizedField(providers.azureOpenAiApiVersion)
+        result.bedrockRegion = Self.normalizedField(providers.bedrockRegion)
         return .success(result)
     }
 

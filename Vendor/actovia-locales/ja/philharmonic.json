@@ -73,6 +73,9 @@
         "mondayNine": "毎週月曜午前9:00",
         "custom": "カスタム"
       }
+    },
+    "composer": {
+      "requestPrompt": "このタスクを予定したいです：{{request}}"
     }
   },
   "chat": {
@@ -207,7 +210,7 @@
       "otherTool": "{{tool}} を呼び出した",
       "failed": "失敗",
       "details": "引数と結果",
-      "usage": "入力 {{input}} · 出力 {{output}} · ${{cost}}",
+      "usage": "入力 {{input}} · 出力 {{output}}",
       "error": "停止: {{message}}",
       "interrupted": "あなたがこのラウンドを停止しました",
       "formerEmployee": "元社員",
@@ -446,7 +449,11 @@
       "terminalFailed": "ターミナルを開けませんでした",
       "stopFailed": "停止できませんでした",
       "folderFailed": "フォルダを開けませんでした",
-      "inTerminal": "ターミナルで続行中 — 次のステップで Actovia が引き継ぎます。"
+      "inTerminal": "ターミナルで続行中 — 次のステップで Actovia が引き継ぎます。",
+      "changedFiles": "変更したファイル",
+      "latestPatch": "最新のパッチ",
+      "toolActivity": "ツールの実行履歴",
+      "exitCode": "終了コード {{code}}"
     }
   },
   "monitor": {

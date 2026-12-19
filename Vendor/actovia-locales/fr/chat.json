@@ -173,7 +173,14 @@
     "missingApiKey": "Ajoutez une clé API Google dans Paramètres → Google Cloud pour afficher la carte de l'itinéraire.",
     "tabsAriaLabel": "Jours de l'itinéraire",
     "openRouteTitle": "Ouvrir l'itinéraire dans Google Maps",
-    "copyMarkdownTitle": "Copier le jour au format markdown"
+    "copyMarkdownTitle": "Copier le jour au format markdown",
+    "recenter": "Centrer la carte sur l’itinéraire",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "view2D": "Passer à la carte 2D",
+    "view3D": "Passer à la carte 3D",
+    "playTour": "Lancer la visite de l’itinéraire",
+    "stopTour": "Arrêter la visite de l’itinéraire"
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Aller à la photo {{index}}",
@@ -278,7 +285,12 @@
     },
     "deleteDialog": {
       "title": "Supprimer la conversation ?",
-      "description": "Cela supprimera <strong>{{title}}</strong>."
+      "description": "Cela supprimera <strong>{{title}}</strong>.",
+      "linkedMemories": "Souvenirs associés ({{count}})",
+      "keepMemories": "Conserver les souvenirs",
+      "deleteMemories": "Supprimer les souvenirs associés",
+      "sharedMemories": "{{count}} de ces souvenirs sont aussi associés à d’autres conversations. Ils seront également supprimés.",
+      "linkedMemoryLoadFailed": "Impossible de vérifier les souvenirs associés. La suppression de cette conversation conservera ses souvenirs."
     },
     "search": {
       "title": "Rechercher des conversations",

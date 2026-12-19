@@ -14,10 +14,20 @@ struct PersonalitySettingsPage: View {
                 levelPicker(Text("settings:personality.enthusiastic"), selection: $viewModel.enthusiastic)
                 levelPicker(Text("settings:personality.headersAndLists"), selection: $viewModel.headersAndLists)
                 levelPicker(Text("settings:personality.emoji"), selection: $viewModel.emoji)
+                Picker("settings:personality.interactiveUI.label", selection: $viewModel.interactiveUIIntensity) {
+                    ForEach(PersonalityViewModel.interactiveUIIntensities, id: \.self) { intensity in
+                        Self.interactiveUILabel(intensity).tag(intensity)
+                    }
+                    unknownOption(viewModel.interactiveUIIntensity, known: PersonalityViewModel.interactiveUIIntensities)
+                }
+                .accessibilityHint("settings:personality.interactiveUI.description")
             } header: {
                 Text("settings:personality.sections.style")
             } footer: {
-                Text("settings:personality.baseStyle.description")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("settings:personality.baseStyle.description")
+                    Text("settings:personality.interactiveUI.description")
+                }
             }
 
             Section {
@@ -127,6 +137,16 @@ struct PersonalitySettingsPage: View {
         case "efficient": Text("settings:personality.baseStyle.options.efficient")
         case "cynical": Text("settings:personality.baseStyle.options.cynical")
         default: Text("settings:personality.baseStyle.options.default")
+        }
+    }
+
+    @ViewBuilder
+    static func interactiveUILabel(_ intensity: String) -> some View {
+        switch intensity {
+        case "more": Text("settings:personality.interactiveUI.options.more")
+        case "less": Text("settings:personality.interactiveUI.options.less")
+        case "off": Text("settings:personality.interactiveUI.options.off")
+        default: Text("settings:personality.interactiveUI.options.auto")
         }
     }
 

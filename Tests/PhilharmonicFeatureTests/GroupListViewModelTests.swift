@@ -62,6 +62,17 @@ struct GroupListViewModelTests {
         #expect(model.errorMessage == nil)
     }
 
+    @Test("group search finds titles or latest-message previews, in list order")
+    func search() async {
+        let rows = #"[{"id":"a","title":"Kyoto trip","createdAt":"2026-10-01","updatedAt":"2026-10-01","lastMessageAt":"2026-10-24","latestMessage":{"role":"user","content":"Hotel options","createdAt":"2026-10-24"}},{"id":"b","title":"Budget","createdAt":"2026-10-01","updatedAt":"2026-10-01","lastMessageAt":"2026-10-23","latestMessage":{"role":"pm","content":"Plan the Kyoto trip","createdAt":"2026-10-23"}}]"#
+        let model = makeModel { _, _ in (200, rows) }
+        await model.load()
+        #expect(model.matchingGroups(" KYOTO ").map(\.id) == ["a", "b"])
+        #expect(model.matchingGroups("hotel").map(\.id) == ["a"])
+        #expect(model.matchingGroups("missing").isEmpty)
+        #expect(model.matchingGroups("  ").map(\.id) == ["a", "b"])
+    }
+
     @Test("a delete the server refused puts the group back where it was")
     func deleteRollsBackOnFailure() async {
         let model = makeModel { method, _ in method == "DELETE" ? (500, "{}") : (200, Groups.three) }

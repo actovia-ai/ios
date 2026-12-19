@@ -73,6 +73,9 @@
         "mondayNine": "Every Monday at 9:00 AM",
         "custom": "Custom"
       }
+    },
+    "composer": {
+      "requestPrompt": "Help me schedule this task: {{request}}"
     }
   },
   "chat": {
@@ -208,7 +211,7 @@
       "otherTool": "Called {{tool}}",
       "failed": "failed",
       "details": "Arguments and result",
-      "usage": "{{input}} in · {{output}} out · ${{cost}}",
+      "usage": "{{input}} in · {{output}} out",
       "error": "Stopped: {{message}}",
       "interrupted": "You stopped this round",
       "formerEmployee": "former employee",
@@ -451,7 +454,11 @@
       "terminalFailed": "Could not open Terminal",
       "stopFailed": "Couldn't stop it",
       "folderFailed": "Couldn't open the folder",
-      "inTerminal": "Continued in Terminal — Actovia picks it up again on its next step."
+      "inTerminal": "Continued in Terminal — Actovia picks it up again on its next step.",
+      "changedFiles": "Changed files",
+      "latestPatch": "Latest patch",
+      "toolActivity": "Tool activity",
+      "exitCode": "Exit {{code}}"
     }
   },
   "monitor": {

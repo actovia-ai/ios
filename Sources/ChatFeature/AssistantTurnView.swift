@@ -60,7 +60,7 @@ struct TranscriptRows: View {
                 case .user(let message):
                     UserBubble(
                         text: message.answerText, messageId: message.id,
-                        images: UserImages.dataURLs(of: message),
+                        images: UserImages.dataURLs(of: message), files: message.fileAttachments,
                         isExpanded: expandedMessages.contains(message.id),
                         expand: { expandedMessages.insert(message.id) })
                 case .assistantTurn(let turn):
@@ -126,13 +126,14 @@ struct AssistantTurnView: View, Equatable {
     var sendAnswer: @MainActor @Sendable (_ text: String) -> Bool = { _ in false }
     @State private var citationSheet: SourcesSheetModel?
     @Environment(\.searchMediaLoader) private var searchMediaLoader
+    @Environment(\.runApprovals) private var approvals
 
     nonisolated static func == (lhs: AssistantTurnView, rhs: AssistantTurnView) -> Bool {
         lhs.turn == rhs.turn && lhs.isStreaming == rhs.isStreaming && lhs.error == rhs.error
             && lhs.actionBar == rhs.actionBar && lhs.offersRetry == rhs.offersRetry
             && lhs.choiceEnabled == rhs.choiceEnabled && lhs.answered == rhs.answered
             && lhs.answerable == rhs.answerable
-            && (lhs.canAnswer == rhs.canAnswer || !lhs.asks)
+            && (lhs.canAnswer == rhs.canAnswer || (!lhs.asks && lhs.turn.followUps.isEmpty))
     }
 
     /// The turn holds a block still waiting for its answer, so whether one may be sent changes how it looks. Read only
@@ -145,6 +146,15 @@ struct AssistantTurnView: View, Equatable {
     /// `canChoose` counts only for a compared answer, so an ordinary turn does not redraw when a turn starts or ends.
     nonisolated var choiceEnabled: Bool {
         if case .comparing? = turn.attempt { canChoose } else { false }
+    }
+
+    private var showsFollowUps: Bool {
+        guard canAnswer, answerable, actionBar?.showsRegenerate == true, !isStreaming, error == nil,
+            !turn.followUps.isEmpty, InteractiveRendering.isAnswerable(turn),
+            approvals?.list(for: turn.runId).entries.contains(where: { $0.state == .pending }) != true
+        else { return false }
+        let kind = InteractiveFence.first(in: turn.body)?.kind
+        return kind != .ask && kind != .confirm
     }
 
     /// What a citation chip does: open the Sources sheet for this turn at the chip's source.
@@ -205,6 +215,10 @@ struct AssistantTurnView: View, Equatable {
                             .padding(.top, TurnFootMetrics.afterBar)
                     }
                 }
+            }
+            if showsFollowUps {
+                FollowUpButtons(actions: turn.followUps, send: sendAnswer)
+                    .padding(.top, TurnFootMetrics.afterBar)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -355,15 +369,53 @@ extension AssistantTurnView {
     }
 }
 
+private struct FollowUpButtons: View {
+    let actions: [FollowUp]
+    let send: @MainActor @Sendable (String) -> Bool
+    @State private var submitted = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(actions.indices, id: \.self) { index in
+                let action = actions[index]
+                Button {
+                    guard !submitted else { return }
+                    let text = action.kind == .schedule
+                        ? String(localized: "philharmonic:schedule.composer.requestPrompt", defaultValue: "Help me schedule this task: \(action.text)")
+                        : action.text
+                    submitted = send(text)
+                } label: {
+                    Label {
+                        Text(verbatim: action.text)
+                            .multilineTextAlignment(.leading)
+                    } icon: {
+                        Image(systemName: action.kind == .schedule ? "calendar" : "arrow.up.left")  // l10n:ignore: SF Symbols
+                    }
+                    .font(.subheadline)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(.fill.tertiary, in: .rect(cornerRadius: 16))
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(submitted)
+            }
+        }
+    }
+}
+
 public struct UserBubble: View {
     let text: String
     var messageId = ""
     /// The pictures the question was asked with, drawn above the bubble.
     var images: [String] = []
+    var files: [ChatFileAttachment] = []
     /// Opened with Show more, by the owner that keeps it open (`TranscriptRows`).
     var isExpanded = false
     var expand: (() -> Void)?
     @Environment(\.colorTone) private var tone
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Opened here, where no owner keeps it (a prototype).
@@ -375,12 +427,14 @@ public struct UserBubble: View {
     private static let lineSpacingScale: CGFloat = 0.6
 
     public init(
-        text: String, messageId: String = "", images: [String] = [], isExpanded: Bool = false,
+        text: String, messageId: String = "", images: [String] = [], files: [ChatFileAttachment] = [],
+        isExpanded: Bool = false,
         expand: (() -> Void)? = nil
     ) {
         self.text = text
         self.messageId = messageId
         self.images = images
+        self.files = files
         self.isExpanded = isExpanded
         self.expand = expand
     }
@@ -391,7 +445,23 @@ public struct UserBubble: View {
                 UserImageStrip(messageId: messageId, dataURLs: images)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            // A picture sent alone has no empty bubble under it.
+            if !files.isEmpty {
+                VStack(alignment: .trailing, spacing: 6) {
+                    ForEach(Array(files.enumerated()), id: \.offset) { _, file in
+                        Label {
+                            Text(verbatim: file.name).lineLimit(1)
+                        } icon: {
+                            Image(systemName: "doc")
+                        }
+                        .font(.subheadline)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                        .background(.fill.tertiary, in: CardStyle.innerShape)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            // An attachment sent alone has no empty bubble under it.
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 bubble
                     .contextMenu {
@@ -438,9 +508,16 @@ public struct UserBubble: View {
             }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                // A grey with the tone in it, the desktop's bubble: not the accent thinned to a pastel.
+                .foregroundStyle(Color(uiColor: bubbleInk))
+                .environment(\.markdownPrimaryInk, bubbleInk)
                 .background(tone.surfaceColor, in: CardStyle.shape)
         }
+    }
+
+    private var bubbleInk: UIColor {
+        guard colorScheme == .light, tone != .neutral else { return .label }
+        let rgb = tone.bubbleInk(.light)
+        return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
     }
 
     /// The message drawn as Markdown, as an answer is, and cut short past `UserBubbleRules.collapsedLines` with

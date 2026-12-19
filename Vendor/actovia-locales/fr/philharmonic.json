@@ -73,6 +73,9 @@
         "mondayNine": "Tous les lundis à 9h00",
         "custom": "Personnalisé"
       }
+    },
+    "composer": {
+      "requestPrompt": "Aide-moi à programmer cette tâche : {{request}}"
     }
   },
   "chat": {
@@ -208,7 +211,7 @@
       "otherTool": "A appelé {{tool}}",
       "failed": "échec",
       "details": "Arguments et résultat",
-      "usage": "{{input}} en entrée · {{output}} en sortie · ${{cost}}",
+      "usage": "{{input}} en entrée · {{output}} en sortie",
       "error": "Arrêté : {{message}}",
       "interrupted": "Vous avez arrêté ce tour",
       "formerEmployee": "ancien employé",
@@ -451,7 +454,11 @@
       "terminalFailed": "Impossible d’ouvrir le Terminal",
       "stopFailed": "Impossible de l’arrêter",
       "folderFailed": "Impossible d’ouvrir le dossier",
-      "inTerminal": "Poursuivi dans le Terminal — Actovia reprend à sa prochaine étape."
+      "inTerminal": "Poursuivi dans le Terminal — Actovia reprend à sa prochaine étape.",
+      "changedFiles": "Fichiers modifiés",
+      "latestPatch": "Dernier patch",
+      "toolActivity": "Activité des outils",
+      "exitCode": "Code de sortie {{code}}"
     }
   },
   "monitor": {

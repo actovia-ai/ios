@@ -56,6 +56,8 @@ struct SecretNoticeItem: Identifiable, Equatable {
             String(localized: "settings:secrets.fields.openaiApiKey", defaultValue: "OpenAI API key", comment: "A key to enter again.")
         case .azureOpenaiApiKey:
             String(localized: "settings:secrets.fields.azureOpenaiApiKey", defaultValue: "Azure OpenAI API key", comment: "A key to enter again.")
+        case .bedrockApiKey:
+            String(localized: "settings:secrets.fields.bedrockApiKey", defaultValue: "Amazon Bedrock API key", comment: "A key to enter again.")
         case .anthropicApiKey:
             String(localized: "settings:secrets.fields.anthropicApiKey", defaultValue: "Anthropic API key", comment: "A key to enter again.")
         case .googleGeminiApiKey:

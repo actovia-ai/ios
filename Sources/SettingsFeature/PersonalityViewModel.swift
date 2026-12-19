@@ -10,6 +10,7 @@ public final class PersonalityViewModel {
     public static let baseStyles = ["default", "professional", "friendly", "candid", "quirky", "efficient", "cynical"]
     /// The schema's enum for `warm`, `enthusiastic`, `headersAndLists` and `emoji`.
     public static let levels = ["default", "more", "less"]
+    public static let interactiveUIIntensities = ["auto", "more", "less", "off"]
 
     public var nickname = ""
     public var occupation = ""
@@ -20,6 +21,7 @@ public final class PersonalityViewModel {
     public var enthusiastic = "default"
     public var headersAndLists = "default"
     public var emoji = "default"
+    public var interactiveUIIntensity = "auto"
 
     public private(set) var isLoading = false
     public private(set) var isSaving = false
@@ -42,8 +44,8 @@ public final class PersonalityViewModel {
         errorMessage = nil
         defer { isLoading = false }
         do {
-            let snapshot = try await store.load(requiring: [SettingsColumn.personality.name])
-            apply(snapshot.personality ?? SettingsColumn.personality.emptyValue)
+            let snapshot = try await store.load(requiring: [SettingsColumn.personality.name, SettingsColumn.interactiveUIIntensity.name])
+            apply(snapshot.personality ?? SettingsColumn.personality.emptyValue, intensity: snapshot.interactiveUIIntensity)
             hasLoaded = true
         } catch {
             errorMessage = error.localizedDescription
@@ -55,11 +57,13 @@ public final class PersonalityViewModel {
         guard hasChanges else { return await load() }
         errorMessage = nil
         do {
-            let snapshot = try await store.load(requiring: [SettingsColumn.personality.name])
+            let snapshot = try await store.load(requiring: [SettingsColumn.personality.name, SettingsColumn.interactiveUIIntensity.name])
             let fresh = snapshot.personality ?? SettingsColumn.personality.emptyValue
             let merged = edited(fresh)
-            apply(fresh)
-            fill(merged)
+            let intensity = interactiveUIIntensity == baseline.interactiveUIIntensity
+                ? snapshot.interactiveUIIntensity : interactiveUIIntensity
+            apply(fresh, intensity: snapshot.interactiveUIIntensity)
+            fill(merged, intensity: intensity)
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -80,8 +84,17 @@ public final class PersonalityViewModel {
         errorMessage = nil
         defer { isSaving = false }
         do {
-            let written = try await store.update(.personality) { $0 = edited($0) }
-            apply(written)
+            let written = try await store.update { snapshot in
+                let fresh = snapshot.personality ?? SettingsColumn.personality.emptyValue
+                let personality = edited(fresh)
+                var columns: [SettingsColumnValue] = []
+                if personality != fresh { columns.append(SettingsColumn.personality.assigning(personality)) }
+                if interactiveUIIntensity != baseline.interactiveUIIntensity {
+                    columns.append(SettingsColumn.interactiveUIIntensity.assigning(interactiveUIIntensity))
+                }
+                return columns
+            }
+            apply(written.personality ?? SettingsColumn.personality.emptyValue, intensity: written.interactiveUIIntensity)
             return true
         } catch {
             errorMessage = error.localizedDescription
@@ -111,16 +124,16 @@ public final class PersonalityViewModel {
         FormValues(
             nickname: nickname, occupation: occupation, aboutYou: aboutYou, customInstructions: customInstructions,
             baseStyle: baseStyle, warm: warm, enthusiastic: enthusiastic, headersAndLists: headersAndLists,
-            emoji: emoji)
+            emoji: emoji, interactiveUIIntensity: interactiveUIIntensity)
     }
 
     /// Shows `value` and makes it the baseline.
-    private func apply(_ value: PersonalitySettings) {
-        fill(value)
+    private func apply(_ value: PersonalitySettings, intensity: String?) {
+        fill(value, intensity: intensity)
         baseline = current
     }
 
-    private func fill(_ value: PersonalitySettings) {
+    private func fill(_ value: PersonalitySettings, intensity: String?) {
         nickname = value.nickname ?? ""
         occupation = value.occupation ?? ""
         aboutYou = value.aboutYou ?? ""
@@ -130,6 +143,7 @@ public final class PersonalityViewModel {
         enthusiastic = value.enthusiastic
         headersAndLists = value.headersAndLists
         emoji = value.emoji
+        interactiveUIIntensity = intensity ?? "auto"
     }
 
     private static func optional(_ text: String) -> String? {
@@ -146,5 +160,6 @@ public final class PersonalityViewModel {
         var enthusiastic = "default"
         var headersAndLists = "default"
         var emoji = "default"
+        var interactiveUIIntensity = "auto"
     }
 }

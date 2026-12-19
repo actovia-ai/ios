@@ -190,7 +190,7 @@ struct InteractiveUIDiagram: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
-                .accessibilityLabel("Expand diagram")
+                .accessibilityLabel("ios:chat.interactiveUI.expandDiagram")
             }
             drawing
                 .aspectRatio(width / height, contentMode: .fit)
@@ -208,7 +208,7 @@ struct InteractiveUIDiagram: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", systemImage: "checkmark") { expanded = false }
+                        Button("ios:chat.interactiveUI.done", systemImage: "checkmark") { expanded = false }
                     }
                 }
             }
@@ -231,12 +231,27 @@ struct InteractiveUIDiagram: View {
         let x = child.number("x"), y = child.number("y")
         let color = interactiveUIColor(child.text("tone"), accent: ink, fallback: .secondary)
         switch child.type {
+        case .layer:
+            for shape in child.children { draw(shape, in: context) }
+        case .badge:
+            let text = child.text("text")
+            let width = max(22, CGFloat(text.count) * 10 + 10)
+            let box = CGRect(x: x, y: y, width: width, height: 16)
+            let badgeColor = interactiveUIColor(child.text("tone"), accent: ink, fallback: ink)
+            context.fill(RoundedRectangle(cornerRadius: 3).path(in: box), with: .color(badgeColor))
+            context.draw(Text(verbatim: text).font(.system(size: 11, weight: .semibold)).foregroundStyle(.background), at: CGPoint(x: box.midX, y: box.midY))
         case .rect:
             let width = child.number("width"), height = child.number("height")
             let box = CGRect(x: x, y: y, width: width, height: height)
-            let path = RoundedRectangle(cornerRadius: 6).path(in: box)
-            context.fill(path, with: .color(color.opacity(0.15)))
-            context.stroke(path, with: .color(color.opacity(0.75)))
+            let radius = child.props["rx"]?.numberValue ?? 6
+            let opacity = child.props["opacity"]?.numberValue ?? 1
+            let path = RoundedRectangle(cornerRadius: min(radius, width / 2, height / 2)).path(in: box)
+            let stroke = interactiveUIColor(child.text("stroke"), accent: ink, fallback: color)
+            if child.text("fill") != "none" {
+                let strength = child.text("fill") == "solid" ? 1.0 : 0.15
+                context.fill(path, with: .color(color.opacity(strength * opacity)))
+            }
+            context.stroke(path, with: .color(stroke.opacity(0.75 * opacity)), style: StrokeStyle(lineWidth: 1, dash: child.text("dash") == "dashed" ? [4, 3] : []))
             let title = child.text("text")
             let detail = child.text("detail")
             if !title.isEmpty {

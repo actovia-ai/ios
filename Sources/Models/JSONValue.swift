@@ -69,7 +69,8 @@ public enum JSONValue: Codable, Equatable, Sendable {
                     guard case .object(let obj) = item,
                         case .string(let type)? = obj["type"]
                     else { return nil }
-                    if type == "text", case .string(let t)? = obj["text"] { return t }
+                    if type == "text", ChatFileAttachment(block: obj) == nil,
+                        case .string(let t)? = obj["text"] { return t }
                     if type == "thinking", case .string(let t)? = obj["thinking"] { return t }
                     return nil
                 }

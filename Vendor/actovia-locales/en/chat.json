@@ -173,7 +173,14 @@
     "missingApiKey": "Add a Google API Key in Settings → Google Cloud to render the trip map.",
     "tabsAriaLabel": "Itinerary days",
     "openRouteTitle": "Open route in Google Maps",
-    "copyMarkdownTitle": "Copy day as markdown"
+    "copyMarkdownTitle": "Copy day as markdown",
+    "recenter": "Center map on itinerary",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "view2D": "Switch to 2D map",
+    "view3D": "Switch to 3D map",
+    "playTour": "Play itinerary tour",
+    "stopTour": "Stop itinerary tour"
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Go to photo {{index}}",
@@ -278,7 +285,12 @@
     },
     "deleteDialog": {
       "title": "Delete chat?",
-      "description": "This will delete <strong>{{title}}</strong>."
+      "description": "This will delete <strong>{{title}}</strong>.",
+      "linkedMemories": "Linked memories ({{count}})",
+      "keepMemories": "Keep memories",
+      "deleteMemories": "Delete linked memories",
+      "sharedMemories": "{{count}} of these memories are also linked to other chats. They will be deleted too.",
+      "linkedMemoryLoadFailed": "Could not check linked memories. Deleting this chat will keep its memories."
     },
     "search": {
       "title": "Search chats",

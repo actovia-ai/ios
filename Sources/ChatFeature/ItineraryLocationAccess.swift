@@ -33,7 +33,13 @@ final class ItineraryLocationAccess {
         source.onChange = { [weak self] status in self?.status = status }
     }
 
-    var showsUserLocation: Bool { status == .notDetermined || status == .authorized }
+    var showsUserLocation: Bool {
+        #if DEBUG
+        // UserAnnotation can itself trigger a prompt on the simulator.
+        if ProcessInfo.processInfo.arguments.contains("-NoLocationPrompt") { return status == .authorized }
+        #endif
+        return status == .notDetermined || status == .authorized
+    }
 
     func requestIfNeeded() {
         #if DEBUG

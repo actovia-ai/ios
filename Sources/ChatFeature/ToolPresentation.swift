@@ -28,6 +28,8 @@ enum ToolPresentation {
             String(localized: "ios:chat.message.tool.grep", defaultValue: "Grep", comment: "Tool name in a reply's steps: searches file contents.")
         case "lcm_describe":
             String(localized: "ios:chat.message.tool.lcmDescribe", defaultValue: "Describe History", comment: "Tool name in a reply's steps: summarises an earlier part of the conversation.")
+        case "search_chat_history":
+            String(localized: "ios:chat.message.tool.searchChatHistory", defaultValue: "Search Chat History", comment: "Tool name in a reply’s steps: finds messages in earlier conversations.")
         case "search_knowledge_base", "rag":
             String(localized: "ios:chat.message.tool.searchKnowledgeBase", defaultValue: "Search Knowledge Base", comment: "Tool name in a reply's steps.")
         case "map_itinerary":

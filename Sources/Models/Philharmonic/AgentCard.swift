@@ -8,6 +8,17 @@ public struct AgentCard: Decodable, Sendable, Equatable {
         public init(from decoder: Decoder) throws { try self.init(wire: decoder) }
     }
 
+    public struct FileChange: Decodable, Sendable, Equatable, Identifiable {
+        public var id: String { path }
+        public let path: String
+        public let patch: String?
+
+        public init(path: String, patch: String? = nil) {
+            self.path = path
+            self.patch = patch
+        }
+    }
+
     public struct Step: Decodable, Sendable, Equatable, Identifiable {
         public enum Status: String, Sendable, Equatable, WireEnum {
             case running, ok, error, unknown
@@ -22,12 +33,28 @@ public struct AgentCard: Decodable, Sendable, Equatable {
         /// One line: the path, the command, the pattern.
         public let summary: String
         public let status: Status
+        public let changes: [FileChange]?
+        public let exitCode: Int?
 
-        public init(id: String, tool: String, summary: String, status: Status) {
+        public init(id: String, tool: String, summary: String, status: Status, changes: [FileChange]? = nil, exitCode: Int? = nil) {
             self.id = id
             self.tool = tool
             self.summary = summary
             self.status = status
+            self.changes = changes
+            self.exitCode = exitCode
+        }
+
+        private enum CodingKeys: String, CodingKey { case id, tool, summary, status, changes, exitCode }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            id = try c.decode(String.self, forKey: .id)
+            tool = try c.decode(String.self, forKey: .tool)
+            summary = try c.decode(String.self, forKey: .summary)
+            status = try c.decode(Status.self, forKey: .status)
+            changes = c.lenient([FileChange].self, forKey: .changes)
+            exitCode = c.lenient(Int.self, forKey: .exitCode)
         }
     }
 

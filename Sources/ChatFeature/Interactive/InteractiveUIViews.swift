@@ -14,9 +14,16 @@ struct InteractiveUINodes: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private struct IdentifiedNode: Identifiable {
+        let id: String
+        let node: InteractiveUINode
+    }
+
     private var children: some View {
-        ForEach(Array(nodes.enumerated()), id: \.offset) { _, node in
-            AnyView(item(node))
+        ForEach(nodes.enumerated().map { index, node in
+            IdentifiedNode(id: node.key ?? "\(node.type.rawValue)-\(index)", node: node)
+        }) { entry in
+            AnyView(item(entry.node))
         }
     }
 
@@ -58,14 +65,42 @@ struct InteractiveUINodes: View {
         case .heading:
             Text(verbatim: node.text("text")).font(.headline).accessibilityAddTraits(.isHeader)
         case .text:
-            MarkdownView(
-                text: node.text("text"), citations: citations.values, isStreaming: false, onCitationTap: citations.onTap
-            )
-            .environment(\.markdownFencedBlocks, nil)
+            if node.boundText == true {
+                Text(verbatim: node.text("text"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            } else {
+                MarkdownView(
+                    text: node.text("text"), citations: citations.values, isStreaming: false, onCitationTap: citations.onTap
+                )
+                .environment(\.markdownFencedBlocks, nil)
+            }
         case .icon:
             InteractiveUIIcon(node: node)
         case .divider:
             Divider()
+        case .details:
+            DisclosureGroup {
+                nested.padding(.top, 6)
+            } label: {
+                Text(verbatim: node.text("label")).font(.subheadline.weight(.medium))
+            }
+        case .select, .radioGroup, .toggle:
+            if let binding = values.bindings[node.text("bind")] {
+                InteractiveUIChoiceControl(node: node, binding: binding)
+            }
+        case .progress:
+            InteractiveUIProgress(node: node, values: values)
+        case .status:
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: node.matched == true ? "checkmark.circle" : "xmark.circle")  // l10n:ignore: SF Symbols
+                    .foregroundStyle(node.matched == true ? Color.green : Color.red)
+                    .accessibilityHidden(true)
+                Text(verbatim: node.text("label")).font(.subheadline)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(Text(verbatim: node.text(node.matched == true ? "present" : "missing")))  // l10n:ignore: protocol keys
         case .slider:
             if let binding = values.bindings[node.text("bind")] {
                 InteractiveUISlider(node: node, binding: binding)
@@ -87,7 +122,7 @@ struct InteractiveUINodes: View {
             if let item = media.byRef[node.text("ref")] {
                 InteractiveUIMedia(item: item, node: node)
             }
-        case .question, .option, .series, .point, .rect, .line, .circle, .path, .label:
+        case .question, .option, .series, .point, .rect, .line, .circle, .path, .label, .layer, .badge, .choice, .data, .list:
             EmptyView()
         }
     }
@@ -100,6 +135,64 @@ struct InteractiveUINodes: View {
         }
     }
 
+}
+
+private struct InteractiveUIChoiceControl: View {
+    let node: InteractiveUINode
+    @Bindable var binding: InteractiveUIValue
+
+    var body: some View {
+        if node.type == .toggle {
+            Toggle(isOn: Binding(get: { binding.current != 0 }, set: { binding.current = $0 ? 1 : 0 })) {
+                Text(verbatim: node.text("label"))
+            }
+        } else if node.type == .radioGroup {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: node.text("label")).font(.subheadline.weight(.medium))
+                ForEach(Array(node.children.enumerated()), id: \.offset) { _, choice in
+                    let value = choice.number("value")
+                    InteractiveOptionRow(title: choice.text("label"), isMulti: false,
+                        isOn: binding.current == value, isEnabled: true) { binding.current = value }
+                }
+            }
+            .accessibilityElement(children: .contain)
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: node.text("label")).font(.subheadline.weight(.medium))
+                Picker(selection: $binding.current) {
+                    ForEach(Array(node.children.enumerated()), id: \.offset) { _, choice in
+                        Text(verbatim: choice.text("label")).tag(choice.number("value"))
+                    }
+                } label: { Text(verbatim: node.text("label")) }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .accessibilityLabel(Text(verbatim: node.text("label")))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+private struct InteractiveUIProgress: View {
+    let node: InteractiveUINode
+    let values: InteractiveUIState
+    @Environment(\.toneInk) private var ink
+    var body: some View {
+        let maximum = node.props["max"]?.numberValue ?? 1
+        let value = node.value(lookup: values.value).map { min(maximum, max(0, $0)) }
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(verbatim: node.text("label"))
+                Spacer()
+                if let value { Text(verbatim: (value / maximum).formatted(.percent.precision(.fractionLength(0...2)))).monospacedDigit() }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            ProgressView(value: value ?? 0, total: maximum)
+                .tint(interactiveUIColor(node.text("tone"), accent: ink))
+                .accessibilityLabel(Text(verbatim: node.text("label")))
+        }
+    }
 }
 
 private struct InteractiveUIIcon: View {
@@ -329,11 +422,11 @@ private struct InteractiveUIQuiz: View {
                         let correct = answers.isCorrect(question, index: index)
                         Label {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: node.text(correct ? "correct" : "incorrect")).fontWeight(.semibold)
+                                Text(verbatim: node.text(correct ? "correct" : "incorrect")  /* l10n:ignore: protocol keys */).fontWeight(.semibold)
                                 Text(verbatim: question.text("explanation"))
                             }
                         } icon: {
-                            Image(systemName: correct ? "checkmark.circle" : "info.circle")
+                            Image(systemName: correct ? "checkmark.circle" : "info.circle")  // l10n:ignore: SF Symbols
                                 .foregroundStyle(correct ? Color.green : Color.orange)
                         }
                         .font(.subheadline)
@@ -368,7 +461,7 @@ private struct InteractiveUIQuiz: View {
 
     private var progress: some View {
         let count = answers.submitted ? answers.score(node) : answers.selections.count
-        let label = node.text(answers.submitted ? "score" : "progress")
+        let label = node.text(answers.submitted ? "score" : "progress")  // l10n:ignore: protocol keys
         return Text(verbatim: "\(label) \(count.formatted())/\(node.children.count.formatted())")
             .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
     }
@@ -383,6 +476,7 @@ func interactiveUIColor(_ tone: String, accent: Color, fallback: Color? = nil) -
     case "accent": accent
     case "positive": .green
     case "caution": .orange
+    case "negative": .red
     case "neutral": .secondary
     default: fallback ?? accent
     }

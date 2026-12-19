@@ -5,6 +5,25 @@ public enum MemorySection: String, CaseIterable, Codable, Sendable {
     case profile, topic, person
 }
 
+public struct MemoryReference: JSONValueDecodable, Encodable {
+    public let chatId: String
+    public let messageId: String?
+    public let detailIndex: Int?
+
+    public init?(json: JSONValue) {
+        guard let fields = JSONFields(json), let chatId = fields.nonEmpty("chatId") else { return nil }
+        self.chatId = chatId
+        messageId = fields.string("messageId")
+        detailIndex = fields.int("detailIndex")
+    }
+}
+
+public struct LinkedMemory: Decodable, Identifiable, Sendable {
+    public let id: String
+    public let key: String
+    public let shared: Bool
+}
+
 /// One row of `GET /api/v1/memory` (the desktop's `MemoryItem`): a topic or person with a one-line summary and
 /// bullet details. Only what the phone shows or edits is decoded.
 public struct MemoryEntry: Decodable, Equatable, Identifiable, Sendable {
@@ -14,19 +33,21 @@ public struct MemoryEntry: Decodable, Equatable, Identifiable, Sendable {
     public var key: String
     public var summary: String
     public var details: [String]
+    public var references: [MemoryReference]
     /// The desktop treats only an explicit `false` as disabled.
     public var isActive: Bool
     public var updatedAt: String?
 
     public init(
         id: String, section: String, key: String, summary: String = "", details: [String] = [],
-        isActive: Bool = true, updatedAt: String? = nil
+        isActive: Bool = true, updatedAt: String? = nil, references: [MemoryReference] = []
     ) {
         self.id = id
         self.section = section
         self.key = key
         self.summary = summary
         self.details = details
+        self.references = references
         self.isActive = isActive
         self.updatedAt = updatedAt
     }
@@ -38,6 +59,7 @@ public struct MemoryEntry: Decodable, Equatable, Identifiable, Sendable {
         key = c.lenient(String.self, forKey: "key") ?? ""
         summary = c.lenient(String.self, forKey: "summary") ?? ""
         details = c.lenient([String].self, forKey: "details") ?? []
+        references = c.lenient([MemoryReference].self, forKey: "references") ?? []
         isActive = c.lenient(Bool.self, forKey: "isActive") ?? true
         updatedAt = c.lenient(String.self, forKey: "updatedAt")
     }

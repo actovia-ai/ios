@@ -164,6 +164,13 @@ public enum RunGrouper {
                     continue
                 }
                 let details = message.details
+                if name == "search_chat_history", case .array(let items)? = details {
+                    settle(message) {
+                        $0.status = .succeeded
+                        $0.historyResults = items.compactMap(ChatHistorySource.init(json:))
+                    }
+                    continue
+                }
                 if name == "web_search", case .array(let items)? = details, !items.isEmpty {
                     let results = items.compactMap(CitationSource.init)
                     sources += results
@@ -281,7 +288,7 @@ public enum RunGrouper {
     /// `keepsTextInAnswer()` is false for: no card there, not an image, not the memory); an MCP tool keeps its text.
     static let narratingTools: Set<String> = [
         "web_search", "web_fetch", "read_file", "write_file", "edit_file", "list_directory", "find_files", "grep",
-        "lcm_grep", "lcm_describe", "lcm_expand", "search_knowledge_base", "recall",
+        "lcm_grep", "lcm_describe", "lcm_expand", "search_knowledge_base", "search_chat_history", "recall",
     ]
 
     static func narrates(_ blocks: [ContentBlock]) -> Bool {
@@ -306,7 +313,7 @@ public enum RunGrouper {
         var itinerary: ItineraryScale?
         switch name {
         case "terminal": code = pick("command")
-        case "web_search": summary = pick("query")
+        case "web_search", "search_chat_history": summary = pick("query")
         case "web_fetch": summary = pick("url")
         case "read_file", "write_file", "edit_file": summary = pick("path") ?? pick("filePath")
         case "weather": summary = pick("location")

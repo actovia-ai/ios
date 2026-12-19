@@ -5,6 +5,38 @@ import Testing
 @testable import ChatFeature
 
 struct InteractiveUITests {
+    @Test func dataQueriesUpdateRankingLimitAndEvidenceUsingTheSharedRuntime() async throws {
+        let source = """
+            <UI version="8">
+              <Data name="records" rows="[{&quot;title&quot;:&quot;Current name&quot;,&quot;date&quot;:17,&quot;raw&quot;:0.3,&quot;fact&quot;:0.98,&quot;evidence&quot;:1},{&quot;title&quot;:&quot;Architecture&quot;,&quot;date&quot;:18,&quot;raw&quot;:0.6,&quot;fact&quot;:0.9,&quot;evidence&quot;:0},{&quot;title&quot;:&quot;Earlier draft&quot;,&quot;date&quot;:16,&quot;raw&quot;:0.99,&quot;fact&quot;:0.2,&quot;evidence&quot;:0}]" />
+              <RadioGroup label="Strategy" bind="strategy" default="1"><Choice label="Raw" value="0" /><Choice label="Fact" value="1" /></RadioGroup>
+              <Select label="Since" bind="since" default="17"><Choice label="All" value="0" /><Choice label="Recent" value="17" /></Select>
+              <Select label="Top-K" bind="k" default="1"><Choice label="One" value="1" /><Choice label="Two" value="2" /></Select>
+              <List name="results" data="records" where="row_date &gt;= since" sort="row_raw + strategy * (row_fact - row_raw)" limit="k">
+                <Card title="{{row_title}}"><Text text="Rank {{row_rank}}" /><Progress label="Score" value="row_raw + strategy * (row_fact - row_raw)" tone="positive" /></Card>
+              </List>
+              <Status label="Name" list="results" any="row_evidence == 1" present="Found" missing="Missing" />
+            </UI>
+            """
+        let compiler = InteractiveUICompiler.shared
+        let document = try #require(await compiler.compile(source, closed: true))
+        #expect(document.version == 8)
+        #expect(document.defaults == ["strategy": 1, "since": 17, "k": 1])
+        let initial = try #require(await compiler.resolve(document, values: document.defaults))
+        #expect(initial.map(\.type) == [.radioGroup, .select, .select, .stack, .status])
+        #expect(initial[3].children.first?.children.first?.text("title") == "Current name")
+        #expect(initial.last?.matched == true)
+        let raw = try #require(await compiler.resolve(document, values: ["strategy": 0, "since": 0, "k": 1]))
+        #expect(raw[3].children.first?.children.first?.text("title") == "Earlier draft")
+        #expect(raw.last?.matched == false)
+        let topTwo = try #require(await compiler.resolve(document, values: ["k": 2]))
+        #expect(topTwo[3].children.map { $0.children.first?.text("title") } == ["Current name", "Architecture"])
+        let v7 = "<UI version=\"7\"><Toggle label=\"Show\" bind=\"on\" default=\"0\" /><Text showIf=\"on\" text=\"Visible\" /></UI>"
+        let annotated = try #require(await compiler.compile(v7, closed: true))
+        #expect(await compiler.resolve(annotated, values: [:])?.map(\.type) == [.toggle])
+        #expect(await compiler.resolve(annotated, values: ["on": 1])?.map(\.type) == [.toggle, .text])
+    }
+
     @Test func markingKeepsTwoBlocksAndSkipsNestedAndSettledIncompleteFences() {
         let text = """
             ````text

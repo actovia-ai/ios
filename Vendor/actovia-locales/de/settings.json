@@ -246,6 +246,16 @@
     "aboutYou": {
       "label": "Mehr über Sie",
       "placeholder": "Interessen, Werte oder Präferenzen, die berücksichtigt werden sollen"
+    },
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "Wie oft Antworten visuelle oder interaktive Blöcke enthalten.",
+      "options": {
+        "auto": "Automatisch",
+        "more": "Öfter",
+        "less": "Seltener",
+        "off": "Aus"
+      }
     }
   },
   "profile": {
@@ -346,6 +356,16 @@
       "retired": "eingestellt",
       "retiringOn": "Wird am {{date}} eingestellt",
       "retiredOn": "Am {{date}} eingestellt"
+    },
+    "bedrock": {
+      "region": {
+        "label": "AWS-Region",
+        "description": "Verwenden Sie die Region, in der Ihr API-Schlüssel und Ihr Modell verfügbar sind."
+      },
+      "model": {
+        "label": "Modell-ID oder Inferenzprofil",
+        "description": "Kopieren Sie die Modell-ID, die Inferenzprofil-ID oder den ARN aus der Amazon-Bedrock-Konsole."
+      }
     }
   },
   "tools": {
@@ -835,11 +855,11 @@
       },
       "autoCapture": {
         "label": "Gedächtnis erfassen",
-        "description": "Fasst nach jeder Unterhaltung dauerhafte Fakten über Sie (Interessen, Einrichtung, Personen) im Gedächtnis zusammen — bestehende Einträge werden aktualisiert, statt sie zu duplizieren."
+        "description": "Speichert nach Unterhaltungen dauerhafte Fakten über Sie, konkrete vergangene Ereignisse und hilfreiche frühere Antworten. Relevante Einträge werden bei neuen Informationen aktualisiert."
       },
       "useInChat": {
         "label": "Gedächtnis in Chats verwenden",
-        "description": "Bezieht beim Antworten die Erinnerungen ein, die zu deiner Nachricht passen."
+        "description": "Relevante Erinnerungen verwenden und frühere Chats durchsuchen, wenn der Assistent konkrete Details benötigt."
       },
       "lcmEnabled": {
         "label": "Lange Unterhaltungen zusammenfassen",
@@ -847,7 +867,7 @@
       },
       "contextWindowPercent": {
         "label": "Zusammenfassen ab",
-        "description": "Beginnt mit dem Zusammenfassen, wenn eine Unterhaltung diesen Anteil des Kontextfensters des Modells füllt (50–95 %). Standard: 75 %."
+        "description": "Beginnt mit dem Zusammenfassen, wenn eine Unterhaltung diesen Anteil des Kontextfensters des Modells füllt (30–95 %). Standard: 40 %."
       },
       "freshTailSize": {
         "label": "Letzte Wechsel wörtlich behalten",
@@ -1089,7 +1109,8 @@
       "knowledgeBaseApiKey": "LightRAG-API-Schlüssel",
       "s3AccessKeyId": "Amazon-S3-Zugriffsschlüssel-ID",
       "s3SecretAccessKey": "Geheimer Amazon-S3-Zugriffsschlüssel",
-      "mcp": "MCP-Server „{{server}}“: {{field}}"
+      "mcp": "MCP-Server „{{server}}“: {{field}}",
+      "bedrockApiKey": "Amazon-Bedrock-API-Schlüssel"
     }
   },
   "examplePlaceholder": "z. B. {{example}}"

@@ -164,7 +164,14 @@
     "missingApiKey": "请在“设置 → Google Cloud”中添加 Google API 密钥，才能显示行程地图。",
     "tabsAriaLabel": "行程天数",
     "openRouteTitle": "在 Google 地图中打开路线",
-    "copyMarkdownTitle": "将当天行程复制为 Markdown"
+    "copyMarkdownTitle": "将当天行程复制为 Markdown",
+    "recenter": "将行程居中",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "view2D": "切换到 2D 地图",
+    "view3D": "切换到 3D 地图",
+    "playTour": "播放行程巡游",
+    "stopTour": "停止行程巡游"
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "转到照片 {{index}}",
@@ -267,7 +274,12 @@
     },
     "deleteDialog": {
       "title": "删除聊天？",
-      "description": "这将删除 <strong>{{title}}</strong>。"
+      "description": "这将删除 <strong>{{title}}</strong>。",
+      "linkedMemories": "关联记忆（{{count}}）",
+      "keepMemories": "保留记忆",
+      "deleteMemories": "同时删除关联记忆",
+      "sharedMemories": "其中 {{count}} 条记忆也关联了其他聊天，这些记忆条目也会被删除。",
+      "linkedMemoryLoadFailed": "无法检查关联记忆。删除此聊天时将保留记忆。"
     },
     "search": {
       "title": "搜索聊天",

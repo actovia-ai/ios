@@ -246,6 +246,16 @@
     "aboutYou": {
       "label": "关于你的更多信息",
       "placeholder": "希望被记住的兴趣、价值观或偏好"
+    },
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "调整回复中使用可视化或交互组件的频率。",
+      "options": {
+        "auto": "自动",
+        "more": "更多",
+        "less": "较少",
+        "off": "关闭"
+      }
     }
   },
   "profile": {
@@ -346,6 +356,16 @@
       "retired": "已停用",
       "retiringOn": "将于 {{date}} 停用",
       "retiredOn": "已于 {{date}} 停用"
+    },
+    "bedrock": {
+      "region": {
+        "label": "AWS 区域",
+        "description": "填写 API 密钥和模型可用的区域。"
+      },
+      "model": {
+        "label": "模型 ID 或推理配置文件",
+        "description": "从 Amazon Bedrock 控制台复制模型 ID、推理配置文件 ID 或 ARN。"
+      }
     }
   },
   "tools": {
@@ -831,11 +851,11 @@
       },
       "autoCapture": {
         "label": "捕获记忆",
-        "description": "每次对话结束后，将关于你的持久事实（兴趣、环境配置、相关人物）整合进记忆——更新已有条目，而不是重复创建。"
+        "description": "对话结束后，保存关于你的长期事实、具体过往事件和有用的历史回答。有新信息时更新相关记忆条目。"
       },
       "useInChat": {
         "label": "在聊天中使用记忆",
-        "description": "助手开始回复时，带入与你的消息相关的记忆。"
+        "description": "助手回复时带入相关记忆，需要具体细节时查询以往聊天。"
       },
       "lcmEnabled": {
         "label": "摘要长对话",
@@ -843,7 +863,7 @@
       },
       "contextWindowPercent": {
         "label": "开始摘要的比例",
-        "description": "当对话占用模型上下文窗口的这一比例时开始摘要（50–95%）。默认：75%。"
+        "description": "当对话占用模型上下文窗口的这一比例时开始摘要（30–95%）。默认：40%。"
       },
       "freshTailSize": {
         "label": "逐字保留的最近对话",
@@ -1084,7 +1104,8 @@
       "knowledgeBaseApiKey": "LightRAG API 密钥",
       "s3AccessKeyId": "Amazon S3 访问密钥 ID",
       "s3SecretAccessKey": "Amazon S3 私有访问密钥",
-      "mcp": "MCP 服务器“{{server}}”：{{field}}"
+      "mcp": "MCP 服务器“{{server}}”：{{field}}",
+      "bedrockApiKey": "Amazon Bedrock API 密钥"
     }
   },
   "examplePlaceholder": "例如 {{example}}"

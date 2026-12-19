@@ -199,6 +199,10 @@ struct ChatStreamManagerTests {
         #expect(body["interactiveUI"] == .number(3))
         #expect(body["interactiveUIIcons"] == .bool(true))
         #expect(body["interactiveUIChartSeries"] == .bool(true))
+        #expect(body["interactiveUIComposition"] == .bool(true))
+        #expect(body["interactiveUILayers"] == .bool(true))
+        #expect(body["interactiveUIData"] == .bool(true))
+        #expect(body["followUps"] == .bool(true))
         guard case .object(let message)? = body["message"] else {
             Issue.record("no message")
             return

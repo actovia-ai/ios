@@ -52,6 +52,17 @@ struct SettingsTests {
         }
     }
 
+    @Test("Bedrock carries its region and bearer key separately from configurable URLs")
+    func bedrockConfiguration() throws {
+        let initial = ProvidersConfig(bedrockApiKey: "bedrock-test-key", bedrockRegion: "us-west-2")
+        #expect(initial.apiKey(for: .amazonBedrock) == "bedrock-test-key")
+        #expect(initial.baseUrl(for: .amazonBedrock) == nil)
+        #expect(initial.settingBaseUrl("https://example.test", for: .amazonBedrock) == initial)
+        let decoded = try JSONDecoder().decode(ProvidersConfig.self, from: JSONEncoder().encode(initial))
+        #expect(decoded == initial)
+        #expect(decoded.maskingKeys().bedrockApiKey == SecretMask.mask("bedrock-test-key"))
+    }
+
     @Test("Ollama has no API key field by design — set/get are both no-ops")
     func ollamaHasNoApiKey() {
         let updated = ProvidersConfig().settingApiKey("k-Ollama", for: .ollama)
@@ -155,7 +166,7 @@ struct SettingsTests {
 
     @Test("baseUrl(for:) and settingBaseUrl(_:for:) reach each provider's own address field")
     func providersConfigAddresses() {
-        for provider in AiProviders.allCases {
+        for provider in AiProviders.allCases where provider != .amazonBedrock {
             let updated = ProvidersConfig().settingBaseUrl("u-\(provider.rawValue)", for: provider)
             #expect(updated.baseUrl(for: provider) == "u-\(provider.rawValue)")
             for other in AiProviders.allCases where other != provider { #expect(updated.baseUrl(for: other) == nil) }

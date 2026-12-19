@@ -173,7 +173,14 @@
     "missingApiKey": "Aggiungi una chiave API di Google in Impostazioni → Google Cloud per visualizzare la mappa del viaggio.",
     "tabsAriaLabel": "Giorni dell'itinerario",
     "openRouteTitle": "Apri il percorso in Google Maps",
-    "copyMarkdownTitle": "Copia il giorno come markdown"
+    "copyMarkdownTitle": "Copia il giorno come markdown",
+    "recenter": "Centra la mappa sull’itinerario",
+    "zoomIn": "Aumenta zoom",
+    "zoomOut": "Riduci zoom",
+    "view2D": "Passa alla mappa 2D",
+    "view3D": "Passa alla mappa 3D",
+    "playTour": "Avvia il tour dell’itinerario",
+    "stopTour": "Ferma il tour dell’itinerario"
   },
   "placeDetail": {
     "goToPhotoAriaLabel": "Vai alla foto {{index}}",
@@ -278,7 +285,12 @@
     },
     "deleteDialog": {
       "title": "Eliminare la chat?",
-      "description": "Questo eliminerà <strong>{{title}}</strong>."
+      "description": "Questo eliminerà <strong>{{title}}</strong>.",
+      "linkedMemories": "Ricordi collegati ({{count}})",
+      "keepMemories": "Conserva i ricordi",
+      "deleteMemories": "Elimina i ricordi collegati",
+      "sharedMemories": "{{count}} di questi ricordi sono collegati anche ad altre chat. Verranno eliminati anch’essi.",
+      "linkedMemoryLoadFailed": "Impossibile verificare i ricordi collegati. Eliminando questa chat i ricordi verranno conservati."
     },
     "search": {
       "title": "Cerca chat",

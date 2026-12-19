@@ -120,7 +120,7 @@ enum TurnActions {
         message.contentBlocks.contains { block in
             switch block {
             case .text(let text): !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            case .image: true
+            case .image, .file: true
             case .thinking, .toolCall, .unknown: false
             }
         }

@@ -161,6 +161,17 @@ struct ProviderSettingsPage: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             }
+        case .amazonBedrock:
+            apiKeyRow(provider: provider)
+            SettingsFieldRow(description: Text("settings:providers.bedrock.region.description")) {
+                Text("settings:providers.bedrock.region.label")
+            } field: {
+                TextField(
+                    "settings:providers.bedrock.region.label", text: $viewModel.bedrockRegionText,
+                    prompt: Text(verbatim: "us-east-1"))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            }
         case .openAiGpt, .anthropicClaude, .googleGemini, .xaiGrok:
             apiKeyRow(provider: provider)
             SettingsFieldRow(description: Text("settings:providers.fields.baseUrl.description")) {
@@ -308,6 +319,12 @@ struct ProviderSettingsPage: View {
                 prompt: Text(verbatim: "gpt-5.6"))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+        } else if viewModel.selectedProvider == .amazonBedrock {
+            TextField(
+                "settings:providers.bedrock.model.label", text: $viewModel.modelText,
+                prompt: Text(verbatim: "us.anthropic.claude-sonnet-4-6"))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
         } else {
             // The desktop picks from the list only; the saved id stays an option so it shows while the list
             // loads, when it fails, and after the provider dropped the model.
@@ -350,6 +367,8 @@ struct ProviderSettingsPage: View {
     private var modelFooter: some View {
         if viewModel.selectedProvider == .azureOpenAi {
             Text("settings:providers.azure.model.description")
+        } else if viewModel.selectedProvider == .amazonBedrock {
+            Text("settings:providers.bedrock.model.description")
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Text("settings:providers.model.description")
@@ -399,7 +418,7 @@ struct ProviderSettingsPage: View {
         case .anthropicClaude: "sk-ant-..."
         case .googleGemini: "AIza..."
         case .xaiGrok: "xai-..."
-        case .azureOpenAi, .ollama: nil
+        case .azureOpenAi, .amazonBedrock, .ollama: nil
         }
     }
 
@@ -411,6 +430,7 @@ struct ProviderSettingsPage: View {
         case .xaiGrok: "https://api.x.ai/v1"
         case .azureOpenAi: "https://{resource}.openai.azure.com/openai/deployments/{model}"
         case .ollama: "http://localhost:11434"
+        case .amazonBedrock: ""
         }
     }
 }

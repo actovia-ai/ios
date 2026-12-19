@@ -4,24 +4,33 @@ import MarkdownKit
 import Models
 import SwiftUI
 
-struct InteractiveUIDocument: Decodable, Equatable, Sendable {
+struct InteractiveUIDocument: Codable, Equatable, Sendable {
+    let version: Int
     let nodes: [InteractiveUINode]
     let defaults: [String: Double]
 }
 
-struct InteractiveUINode: Decodable, Equatable, Sendable {
-    enum Kind: String, Decodable, Sendable {
+struct InteractiveUINode: Codable, Equatable, Sendable {
+    enum Kind: String, Codable, Sendable {
         case card = "Card", stack = "Stack", row = "Row", grid = "Grid"
         case heading = "Heading", text = "Text", divider = "Divider", media = "Media"
         case slider = "Slider", metric = "Metric", button = "Button", icon = "Icon"
+        case details = "Details", select = "Select", choice = "Choice", toggle = "Toggle"
+        case radioGroup = "RadioGroup", data = "Data", list = "List", status = "Status", progress = "Progress"
         case quiz = "Quiz", question = "Question", option = "Option"
         case barChart = "BarChart", lineChart = "LineChart", series = "Series", point = "Point"
         case diagram = "Diagram", rect = "Rect", line = "Line", circle = "Circle", path = "Path", label = "Label"
+        case layer = "Layer", badge = "Badge"
     }
 
     let type: Kind
     let props: [String: JSONValue]
     let children: [InteractiveUINode]
+    let showIf: String?
+    let condition: JSONValue?
+    let key: String?
+    let matched: Bool?
+    let boundText: Bool?
 
     func text(_ key: String) -> String { props[key]?.stringValue ?? "" }
     func number(_ key: String) -> Double { props[key]?.numberValue ?? 0 }
@@ -81,6 +90,21 @@ actor InteractiveUICompiler {
         guard context.exception == nil, let result, result.isString, let json = result.toString() else { return nil }
         return try? JSONDecoder().decode(InteractiveUIDocument.self, from: Data(json.utf8))
     }
+
+    /// Query evaluation uses the same bounded declarative runtime as the desktop. State is serialized as data.
+    func resolve(_ document: InteractiveUIDocument, values: [String: Double]) -> [InteractiveUINode]? {
+        guard !Task.isCancelled, let context,
+            let documentJSON = try? JSONEncoder().encode(document),
+            let valuesJSON = try? JSONEncoder().encode(values)
+        else { return nil }
+        let result = context.objectForKeyedSubscript("resolveActoviaUI")?.call(withArguments: [
+            String(decoding: documentJSON, as: UTF8.self), String(decoding: valuesJSON, as: UTF8.self)
+        ])
+        defer { context.exception = nil }
+        guard context.exception == nil, let result, result.isString, let json = result.toString() else { return nil }
+        return try? JSONDecoder().decode([InteractiveUINode].self, from: Data(json.utf8))
+    }
+
 }
 
 @MainActor
@@ -177,6 +201,8 @@ struct InteractiveUIState {
 
     func value(_ name: String) -> Double? { bindings[name]?.current }
 
+    var snapshot: [String: Double] { bindings.mapValues(\.current) }
+
     func reset() {
         for (name, value) in defaults {
             if let binding = bindings[name], binding.current != value {
@@ -197,15 +223,30 @@ struct InteractiveUIBlock: View {
         let closed: Bool
     }
 
+    private struct Resolution: Equatable {
+        let document: InteractiveUIDocument
+        let values: [String: Double]
+    }
+
     @State private var document: InteractiveUIDocument?
+    @State private var resolvedNodes: [InteractiveUINode] = []
     @State private var completedInput: Input?
+    @State private var failedResolution: Resolution?
     @State private var values: InteractiveUIState?
 
     var body: some View {
         let input = Input(code: code, closed: closed)
+        // V7 and V8 share the declarative runtime. Earlier versions retain their per-cell native updates.
+        let resolution: Resolution? = if let document, document.version >= 7, let values {
+            Resolution(document: document, values: values.snapshot)
+        } else { nil }
         VStack(alignment: .leading, spacing: 0) {
-            if let document, let values {
-                InteractiveUINodes(nodes: document.nodes, values: values, media: media, citations: citations)
+            if closed, let resolution, failedResolution == resolution, completedInput == input {
+                MarkdownCodeBlockView(language: InteractiveUIFences.language, code: code)
+            } else if let document, let values {
+                InteractiveUINodes(
+                    nodes: document.version >= 7 ? resolvedNodes : document.nodes,
+                    values: values, media: media, citations: citations)
             } else if closed && completedInput == input {
                 MarkdownCodeBlockView(language: InteractiveUIFences.language, code: code)
             }
@@ -216,6 +257,17 @@ struct InteractiveUIBlock: View {
             values = result.map { InteractiveUIState(defaults: $0.defaults, previous: values) }
             document = result
             completedInput = input
+        }
+        .task(id: resolution) {
+            guard let resolution else {
+                resolvedNodes = []
+                failedResolution = nil
+                return
+            }
+            let nodes = await InteractiveUICompiler.shared.resolve(resolution.document, values: resolution.values)
+            guard !Task.isCancelled else { return }
+            resolvedNodes = nodes ?? []
+            failedResolution = nodes == nil ? resolution : nil
         }
     }
 }

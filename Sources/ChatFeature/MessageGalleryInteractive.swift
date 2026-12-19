@@ -15,6 +15,9 @@ extension MessageGalleryFixtures {
     static let stockSource =
         #"{"symbol":"NASDAQ:AAPL","note":"Flat on the day after yesterday's 3% rise; the earnings call is tomorrow."}"#
 
+    // DEBUG model-output fixture, including Japanese examples; its literal content is intentional.
+    private static let japaneseQuiz = #"<UI version="3"><Quiz title="Japanese practice" submit="Check answer" retry="Try again" progress="Answered" score="Score" correct="Correct" incorrect="Review"><Question text="I turned the light off." explanation="消す takes the object marker を."><Option text="電気が消えました。" /><Option text="電気を消しました。" correct="true" /></Question></Quiz></UI>"#  // l10n:ignore: model-output fixture
+
     static let markupSample = """
         Three fictional steel samples tested in the same conditions.
 
@@ -25,7 +28,7 @@ extension MessageGalleryFixtures {
         Now try a question about Japanese transitive and intransitive verbs.
 
         ```actovia-ui
-        <UI version="3"><Quiz title="Japanese practice" submit="Check answer" retry="Try again" progress="Answered" score="Score" correct="Correct" incorrect="Review"><Question text="I turned the light off." explanation="消す takes the object marker を."><Option text="電気が消えました。" /><Option text="電気を消しました。" correct="true" /></Question></Quiz></UI>
+        \(japaneseQuiz)
         ```
         """
 
@@ -94,6 +97,35 @@ extension MessageGalleryFixtures {
         | 12.15 | 返程 |
         """
 
+    static let retrievalSample = #"""
+        ```actovia-ui
+        <UI version="8">
+          <Data name="memories" rows="[{&quot;title&quot;:&quot;Project was renamed&quot;,&quot;date&quot;:20261017,&quot;date_label&quot;:&quot;2026-10-17&quot;,&quot;raw&quot;:0.82,&quot;fact&quot;:0.98,&quot;name&quot;:1,&quot;library&quot;:0,&quot;artifact&quot;:0},{&quot;title&quot;:&quot;Selected the AI SDK&quot;,&quot;date&quot;:20261018,&quot;date_label&quot;:&quot;2026-10-18&quot;,&quot;raw&quot;:0.52,&quot;fact&quot;:0.92,&quot;name&quot;:0,&quot;library&quot;:1,&quot;artifact&quot;:0},{&quot;title&quot;:&quot;Designed sandboxed artifacts&quot;,&quot;date&quot;:20261019,&quot;date_label&quot;:&quot;2026-10-19&quot;,&quot;raw&quot;:0.65,&quot;fact&quot;:0.91,&quot;name&quot;:0,&quot;library&quot;:0,&quot;artifact&quot;:1},{&quot;title&quot;:&quot;Unrelated recent update&quot;,&quot;date&quot;:20261020,&quot;date_label&quot;:&quot;2026-10-20&quot;,&quot;raw&quot;:0.96,&quot;fact&quot;:0.62,&quot;name&quot;:0,&quot;library&quot;:0,&quot;artifact&quot;:0},{&quot;title&quot;:&quot;Earlier draft&quot;,&quot;date&quot;:20261015,&quot;date_label&quot;:&quot;2026-10-15&quot;,&quot;raw&quot;:0.99,&quot;fact&quot;:0.3,&quot;name&quot;:0,&quot;library&quot;:0,&quot;artifact&quot;:0}]" />
+          <Card title="Memory Retrieval Playground">
+            <Text text="Illustrative query: What is the project's current name and architecture?" />
+            <RadioGroup label="Index strategy" bind="strategy" default="1">
+              <Choice label="Raw conversation" value="0" /><Choice label="Fact-augmented" value="1" />
+            </RadioGroup>
+            <Grid columns="2">
+              <Select label="Time range" bind="since" default="20261017"><Choice label="All dates" value="0" /><Choice label="From Oct 17" value="20261017" /></Select>
+              <Select label="Top-K" bind="k" default="1"><Choice label="Top-1" value="1" /><Choice label="Top-2" value="2" /><Choice label="Top-3" value="3" /><Choice label="Top-5" value="5" /></Select>
+            </Grid>
+            <Divider />
+            <Heading text="Retrieved memories" />
+            <List name="retrieved" data="memories" where="row_date &gt;= since" sort="row_raw + strategy * (row_fact - row_raw)" order="desc" limit="k" empty="No matching memories">
+              <Card title="{{row_title}}"><Text text="#{{row_rank}} · {{row_date_label}}" /><Progress label="Similarity" value="row_raw + strategy * (row_fact - row_raw)" tone="positive" /></Card>
+            </List>
+            <Heading text="Evidence coverage" />
+            <Status label="Current project name" list="retrieved" any="row_name == 1" present="Retrieved" missing="Missing" />
+            <Status label="AI library" list="retrieved" any="row_library == 1" present="Retrieved" missing="Missing" />
+            <Status label="Artifact architecture" list="retrieved" any="row_artifact == 1" present="Retrieved" missing="Missing" />
+            <Text text="Explore the effect of the controls using illustrative preset similarity scores." />
+            <Button text="Reset" action="reset" />
+          </Card>
+        </UI>
+        ```
+        """#
+
     static let interactiveRuns: [Run] = [
         Run(
             title: "Interactive UI: chart and quiz",
@@ -127,10 +159,12 @@ extension MessageGalleryFixtures {
             json: interactiveRun(
                 id: "ib6", question: "How's Apple doing today?",
                 reply: "Quiet so far:\n\n```actovia-stock\n\(stockSource)\n```")),
+        Run(title: "Interactive UI: memory retrieval playground",
+            json: interactiveRun(id: "retrieval", question: "Show how changing the retrieval settings affects evidence coverage.", reply: retrievalSample)),
     ]
 
     /// The interactive runs' names, in their order at the end of `runs`.
-    static let interactiveNames = ["markup", "calculator", "layouts", "ask", "confirm", "answered", "steps", "entity", "stock"]
+    static let interactiveNames = ["markup", "calculator", "layouts", "ask", "confirm", "answered", "steps", "entity", "stock", "data"]
 
     /// The run index a `-MessageGallerySection` name stands for.
     static func namedSection(_ name: String) -> Int? {

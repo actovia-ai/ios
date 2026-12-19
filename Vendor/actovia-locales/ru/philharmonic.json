@@ -73,6 +73,9 @@
         "mondayNine": "Каждый понедельник в 9:00",
         "custom": "Своё расписание"
       }
+    },
+    "composer": {
+      "requestPrompt": "Помоги запланировать эту задачу: {{request}}"
     }
   },
   "chat": {
@@ -210,7 +213,7 @@
       "otherTool": "Вызвал {{tool}}",
       "failed": "ошибка",
       "details": "Аргументы и результат",
-      "usage": "{{input}} вход · {{output}} выход · ${{cost}}",
+      "usage": "{{input}} вход · {{output}} выход",
       "error": "Остановлено: {{message}}",
       "interrupted": "Вы остановили этот раунд",
       "formerEmployee": "бывший сотрудник",
@@ -461,7 +464,11 @@
       "terminalFailed": "Не удалось открыть Терминал",
       "stopFailed": "Не удалось остановить",
       "folderFailed": "Не удалось открыть папку",
-      "inTerminal": "Продолжено в Терминале — Actovia подхватит работу на следующем шаге."
+      "inTerminal": "Продолжено в Терминале — Actovia подхватит работу на следующем шаге.",
+      "changedFiles": "Изменённые файлы",
+      "latestPatch": "Последний патч",
+      "toolActivity": "Действия инструментов",
+      "exitCode": "Код выхода {{code}}"
     }
   },
   "monitor": {

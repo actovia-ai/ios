@@ -73,6 +73,9 @@
         "mondayNine": "每周一上午 9:00",
         "custom": "自定义"
       }
+    },
+    "composer": {
+      "requestPrompt": "帮我创建这个定时任务：{{request}}"
     }
   },
   "chat": {
@@ -207,7 +210,7 @@
       "otherTool": "调用了 {{tool}}",
       "failed": "失败",
       "details": "参数和结果",
-      "usage": "输入 {{input}} · 输出 {{output}} · ${{cost}}",
+      "usage": "输入 {{input}} · 输出 {{output}}",
       "error": "已停止：{{message}}",
       "interrupted": "你停止了这一轮",
       "formerEmployee": "前员工",
@@ -446,7 +449,11 @@
       "terminalFailed": "无法打开终端",
       "stopFailed": "无法停止",
       "folderFailed": "无法打开文件夹",
-      "inTerminal": "已在终端中继续——Actovia 会在下一步重新接手。"
+      "inTerminal": "已在终端中继续——Actovia 会在下一步重新接手。",
+      "changedFiles": "变更文件",
+      "latestPatch": "最近一次补丁",
+      "toolActivity": "工具活动",
+      "exitCode": "退出码 {{code}}"
     }
   },
   "monitor": {

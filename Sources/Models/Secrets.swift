@@ -44,7 +44,7 @@ public enum SecretDestinations {
         case .anthropicClaude: "https://api.anthropic.com"
         case .googleGemini: "https://generativelanguage.googleapis.com/v1beta"
         case .xaiGrok: "https://api.x.ai/v1"
-        case .azureOpenAi, .ollama: nil
+        case .azureOpenAi, .amazonBedrock, .ollama: nil
         }
     }
 
@@ -53,6 +53,7 @@ public enum SecretDestinations {
         switch provider {
         case .openAiGpt: "providers.openaiApiKey"
         case .azureOpenAi: "providers.azureOpenaiApiKey"
+        case .amazonBedrock: "providers.bedrockApiKey"
         case .anthropicClaude: "providers.anthropicApiKey"
         case .googleGemini: "providers.googleGeminiApiKey"
         case .xaiGrok: "providers.xAiApiKey"
@@ -164,6 +165,7 @@ public enum SecretReentryName: Equatable, Sendable {
     public enum SettingSecret: String, CaseIterable, Sendable {
         case openaiApiKey = "providers.openaiApiKey"
         case azureOpenaiApiKey = "providers.azureOpenaiApiKey"
+        case bedrockApiKey = "providers.bedrockApiKey"
         case anthropicApiKey = "providers.anthropicApiKey"
         case googleGeminiApiKey = "providers.googleGeminiApiKey"
         case xAiApiKey = "providers.xAiApiKey"

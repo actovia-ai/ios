@@ -35,3 +35,22 @@ public struct ChatSearchSnippet: Decodable, Equatable, Sendable, Identifiable {
         self.createdAt = createdAt
     }
 }
+
+/// An original message matched by the assistant’s cross-chat history retrieval.
+public struct ChatHistorySource: JSONValueDecodable, Identifiable {
+    public var id: String { messageId }
+    public let chatId: String
+    public let title: String
+    public let messageId: String
+    public let runId: String?
+
+    public init?(json: JSONValue) {
+        guard let fields = JSONFields(json), let chatId = fields.nonEmpty("chatId"),
+            let title = fields.string("title"), let messageId = fields.nonEmpty("messageId")
+        else { return nil }
+        self.chatId = chatId
+        self.title = title
+        self.messageId = messageId
+        self.runId = fields.string("runId")
+    }
+}

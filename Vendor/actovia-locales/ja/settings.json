@@ -246,6 +246,16 @@
     "aboutYou": {
       "label": "あなたについて",
       "placeholder": "覚えておいてほしい興味、価値観、好みなど"
+    },
+    "interactiveUI": {
+      "label": "Interactive UI",
+      "description": "回答に図表や操作できる要素を表示する頻度を調整します。",
+      "options": {
+        "auto": "自動",
+        "more": "多め",
+        "less": "少なめ",
+        "off": "オフ"
+      }
     }
   },
   "profile": {
@@ -346,6 +356,16 @@
       "retired": "提供終了",
       "retiringOn": "{{date}} に提供終了予定",
       "retiredOn": "{{date}} に提供終了"
+    },
+    "bedrock": {
+      "region": {
+        "label": "AWS リージョン",
+        "description": "API キーとモデルが利用できるリージョンを指定してください。"
+      },
+      "model": {
+        "label": "モデル ID または推論プロファイル",
+        "description": "Amazon Bedrock コンソールからモデル ID、推論プロファイル ID、または ARN をコピーしてください。"
+      }
     }
   },
   "tools": {
@@ -831,11 +851,11 @@
       },
       "autoCapture": {
         "label": "メモリーを記録",
-        "description": "各会話の後、あなたに関する永続的な事実(興味、環境、人物など)を重複させることなく既存のエントリを更新しながらメモリーに統合します。"
+        "description": "会話の後、あなたに関する長期的な事実、具体的な過去の出来事、有用な以前の回答をメモリーに保存します。新しい情報があれば関連する項目を更新します。"
       },
       "useInChat": {
         "label": "チャットでメモリーを使用",
-        "description": "アシスタントが返信を始めるとき、メッセージに関係する記憶を取り込みます。"
+        "description": "関連するメモリを回答に活用し、具体的な情報が必要な場合は過去のチャットを検索します。"
       },
       "lcmEnabled": {
         "label": "長い会話を要約",
@@ -843,7 +863,7 @@
       },
       "contextWindowPercent": {
         "label": "要約を始める割合",
-        "description": "会話がモデルのコンテキストウィンドウのこの割合に達したら要約を始めます（50〜95%）。既定値：75%。"
+        "description": "会話がモデルのコンテキストウィンドウのこの割合に達したら要約を始めます（30〜95%）。既定値：40%。"
       },
       "freshTailSize": {
         "label": "原文のまま残す最近のやり取り",
@@ -1084,7 +1104,8 @@
       "knowledgeBaseApiKey": "LightRAG API キー",
       "s3AccessKeyId": "Amazon S3 のアクセスキー ID",
       "s3SecretAccessKey": "Amazon S3 のシークレットアクセスキー",
-      "mcp": "MCP サーバー「{{server}}」: {{field}}"
+      "mcp": "MCP サーバー「{{server}}」: {{field}}",
+      "bedrockApiKey": "Amazon Bedrock API キー"
     }
   },
   "examplePlaceholder": "例: {{example}}"

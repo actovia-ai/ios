@@ -505,11 +505,12 @@ struct MarkdownSelectableText: View {
     @Environment(\.layoutDirection) private var direction
     @Environment(\.fontResolutionContext) private var fonts
     @Environment(\.markdownLineSpacingScale) private var lineSpacingScale
+    @Environment(\.markdownPrimaryInk) private var primaryInk
     @ScaledMetric(relativeTo: .caption2) private var scaledLabelSize = MarkdownChipMetrics.labelSize
 
     private var style: MarkdownTextStyle {
         var style = MarkdownTextStyle(
-            spec: spec, color: isSecondary ? .secondaryLabel : .label,
+            spec: spec, color: isSecondary ? .secondaryLabel : primaryInk,
             alignment: MarkdownTextStyle.alignment(alignment, in: direction), scaledLabelSize: scaledLabelSize,
             displayScale: displayScale, interfaceStyle: colorScheme == .dark ? .dark : .light, fonts: fonts)
         style.lineSpacingScale = lineSpacingScale
@@ -575,6 +576,7 @@ public struct SelectableBodyText: View {
     @Environment(\.multilineTextAlignment) private var alignment
     @Environment(\.layoutDirection) private var direction
     @Environment(\.fontResolutionContext) private var fonts
+    @Environment(\.markdownPrimaryInk) private var primaryInk
 
     /// `lineSpacing`: the room between two lines, in points; the transcript's own when nil.
     public init(_ text: String, lineSpacing: CGFloat? = nil, isSecondary: Bool = false) {
@@ -588,7 +590,7 @@ public struct SelectableBodyText: View {
         _ = dynamicTypeSize
         let baselines = baselines
         let style = MarkdownTextStyle(
-            spec: .body, color: isSecondary ? .secondaryLabel : .label,
+            spec: .body, color: isSecondary ? .secondaryLabel : primaryInk,
             alignment: MarkdownTextStyle.alignment(alignment, in: direction), lineSpacing: lineSpacing, fonts: fonts)
         return SelectableText(text: MarkdownAttributedText.plain(text, style: style), baselines: baselines)
             .alignmentGuide(.firstTextBaseline) { dimensions in MainActor.assumeIsolated { baselines.first } ?? dimensions[.bottom] }
