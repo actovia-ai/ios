@@ -51,6 +51,12 @@ private let partlyPlaced = #"""
 
 @Suite("Map itinerary: the card model")
 struct MapItineraryCardModelTests {
+    @Test("an unrated place has no zero-star rating")
+    func unratedPlace() throws {
+        let trip = try model(#"{"type":"mapItinerary","days":[{"label":"Day 1","places":[{"name":"A stop","lat":39.9,"lng":116.4,"rating":0}]}]}"#)
+        #expect(trip.days[0].stops[0].place.rating == nil)
+    }
+
     @Test("the desktop's result: days, stops numbered within their day, routes and the notice")
     func kyotoModel() throws {
         let map = try model(kyoto)
@@ -314,50 +320,6 @@ struct MapDayPaletteTests {
         #expect(MapDayPalette.hueDistance(349, 35) == 46)
         #expect(MapDayPalette.hueDistance(10, 350) == 20)
         #expect(MapDayPalette.hueDistance(90, 270) == 180)
-    }
-}
-
-@MainActor
-@Suite("Map itinerary: where the user is")
-struct ItineraryLocationAccessTests {
-    final class FakeSource: LocationAuthorizationSource {
-        var status: LocationAuthorization
-        var requests = 0
-        var onChange: ((LocationAuthorization) -> Void)?
-        init(_ status: LocationAuthorization) { self.status = status }
-        func requestWhenInUse() { requests += 1 }
-    }
-
-    @Test("asks once, and only when it has not been asked")
-    func asksOnce() {
-        let source = FakeSource(.notDetermined)
-        let access = ItineraryLocationAccess(source: source)
-        access.requestIfNeeded()
-        access.requestIfNeeded()
-        #expect(source.requests == 1)
-
-        let granted = FakeSource(.authorized)
-        ItineraryLocationAccess(source: granted).requestIfNeeded()
-        #expect(granted.requests == 0)
-    }
-
-    @Test("shows the user's place while allowed or not yet asked, never when refused")
-    func showsLocation() {
-        #expect(ItineraryLocationAccess(source: FakeSource(.notDetermined)).showsUserLocation)
-        #expect(ItineraryLocationAccess(source: FakeSource(.authorized)).showsUserLocation)
-        #expect(!ItineraryLocationAccess(source: FakeSource(.denied)).showsUserLocation)
-        #expect(!ItineraryLocationAccess(source: FakeSource(.restricted)).showsUserLocation)
-    }
-
-    @Test("follows the answer to the prompt")
-    func followsTheAnswer() {
-        let source = FakeSource(.notDetermined)
-        let access = ItineraryLocationAccess(source: source)
-        access.requestIfNeeded()
-        source.onChange?(.denied)
-        #expect(!access.showsUserLocation)
-        source.onChange?(.authorized)
-        #expect(access.showsUserLocation)
     }
 }
 

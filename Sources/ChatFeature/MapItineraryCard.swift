@@ -92,7 +92,7 @@ extension MapRegion {
 /// drawn over the others, which fade to a thin grey line with no pins.
 @MainActor @MapContentBuilder
 func itineraryMapContent(
-    _ model: MapItineraryCardModel, inks: [MapDayInk], focusDay: Int?, showsTitles: Bool, casing: Color
+    _ model: MapItineraryCardModel, inks: [MapDayInk], focusDay: Int?, showsTitles: Bool, casing: Color, selectedStopID: String? = nil
 ) -> some MapContent {
     ForEach(model.days) { day in
         if day.route.count > 1 {
@@ -100,12 +100,14 @@ func itineraryMapContent(
             let ink = inks[day: day.index]
             let path = day.route.map(\.location)
             if isFocused {
-                // A casing in the page's background colour keeps the route readable on any tile, or on none.
-                MapPolyline(coordinates: path).stroke(casing, style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                // A slim, lightly cased route reads clearly over both map styles.
+                let routeColor = showsTitles ? Color.blue : ink.fill
+                let routeCasing = showsTitles ? Color.white.opacity(0.85) : casing.opacity(0.8)
+                MapPolyline(coordinates: path).stroke(routeCasing, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
                 MapPolyline(coordinates: path)
                     .stroke(
-                        ink.fill,
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round, dash: ink.dashed ? [8, 6] : []))
+                        routeColor,
+                        style: StrokeStyle(lineWidth: 2.75, lineCap: .round, lineJoin: .round, dash: ink.dashed ? [8, 6] : []))
             } else {
                 MapPolyline(coordinates: path).stroke(Color.gray.opacity(0.45), lineWidth: 2.5)
             }
@@ -114,19 +116,16 @@ func itineraryMapContent(
     ForEach(model.days.filter { focusDay == nil || focusDay == $0.index }) { day in
         ForEach(day.mappedStops) { stop in
             if let coordinate = stop.coordinate {
-                if showsTitles {
-                    Marker(stop.place.name, monogram: Text(verbatim: "\(stop.number)"), coordinate: coordinate.location)
-                        .tint(inks[day: day.index].fill)
-                        .tag(stop.id)
-                } else {
-                    // A small badge on the point itself: balloons would bury a dense day's route in the small map.
-                    Annotation(stop.place.name, coordinate: coordinate.location, anchor: .center) {
-                        StopBadge(number: stop.number, ink: inks[day: day.index])
-                            .overlay(Circle().strokeBorder(casing, lineWidth: 1.5))
-                            .dynamicTypeSize(.large)
-                    }
-                    .tag(stop.id)
+                // Keep numbered stops compact even when selected. Large native pin balloons hide nearby stops.
+                let selected = stop.id == selectedStopID
+                let pinInk = showsTitles ? MapDayInk(fill: .blue, glyph: .white, dashed: false) : inks[day: day.index]
+                Annotation(stop.place.name, coordinate: coordinate.location, anchor: .center) {
+                    StopBadge(number: stop.number, ink: pinInk)
+                        .overlay(Circle().strokeBorder(showsTitles ? .white : casing, lineWidth: selected ? 2.5 : 1.5))
+                        .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                        .dynamicTypeSize(.large)
                 }
+                .tag(stop.id)
             }
         }
     }
@@ -624,7 +623,6 @@ struct MapItineraryFullView: View {
     /// The map's bottom inset at the moment Close was tapped, kept until the cover is gone.
     @State private var frozenBottom: CGFloat = 0
     @State private var copyCount = 0
-    @State private var location = ItineraryLocationAccess()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.screenTitle) private var enclosingTitle
     @Environment(\.openURL) private var openURL
@@ -721,7 +719,6 @@ struct MapItineraryFullView: View {
         }
         .task(id: tourPlaying) { if tourPlaying { await runTour() } }
         .task {
-            location.requestIfNeeded()
             if shows3D && !tourPlaying { position = overviewPosition() }
         }
         .sensoryFeedback(.success, trigger: copyCount)
@@ -790,7 +787,6 @@ struct MapItineraryFullView: View {
         return ViewThatFits(in: .vertical) {
             VStack(spacing: 8) {
                 centerButton
-                if location.showsUserLocation { userLocationButton }
                 VStack(spacing: 0) {
                     zoomInButton
                     Divider()
@@ -803,7 +799,6 @@ struct MapItineraryFullView: View {
             }
             HStack(spacing: 6) {
                 centerButton
-                if location.showsUserLocation { userLocationButton }
                 HStack(spacing: 0) {
                     zoomInButton
                     Divider().frame(height: 24)
@@ -823,18 +818,10 @@ struct MapItineraryFullView: View {
             Label {
                 Text("chat:mapItineraryCard.recenter")
             } icon: {
-                Image(systemName: "location.north.line")
-                    .rotationEffect(.degrees(-(visibleCamera?.heading ?? 0)))
+                Image(systemName: "location")
             }
             .labelStyle(.iconOnly)
         }
-    }
-
-    private var userLocationButton: some View {
-        mapCircle {
-            stopTour()
-            position = .userLocation(fallback: overviewPosition())
-        } label: { Label("ios:chat.card.map.myLocation", systemImage: "location").labelStyle(.iconOnly) }
     }
 
     private var zoomInButton: some View {
@@ -876,8 +863,7 @@ struct MapItineraryFullView: View {
 
     private func map(_ inks: [MapDayInk]) -> some View {
         Map(position: $position, selection: mapSelection) {
-            if location.showsUserLocation { UserAnnotation() }
-            itineraryMapContent(model, inks: inks, focusDay: dayIndex, showsTitles: true, casing: Color(.systemBackground))
+            itineraryMapContent(model, inks: inks, focusDay: dayIndex, showsTitles: true, casing: Color(.systemBackground), selectedStopID: path.last)
         }
         .mapStyle(shows3D ? .hybrid(elevation: .realistic, pointsOfInterest: .excludingAll) : .standard(elevation: .flat, pointsOfInterest: .excludingAll))
         .mapControls {

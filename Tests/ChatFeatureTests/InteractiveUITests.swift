@@ -1,6 +1,7 @@
 import Models
 import SwiftUI
 import Testing
+import UIKit
 
 @testable import ChatFeature
 
@@ -76,6 +77,30 @@ struct InteractiveUITests {
         #expect(document.nodes.last?.value(in: ["x": 35]) == 71)
         #expect(await InteractiveUICompiler.shared.compile("<UI version=\"3\"><script /></UI>", closed: true) == nil)
         #expect(await InteractiveUICompiler.shared.compile("<UI version=\"3\"><Media ref=\"https://example.test/a\" /></UI>", closed: true) == nil)
+    }
+
+    @MainActor
+    @Test func compactMediaAndCaptionStaySideBySideOnPhone() async throws {
+        let row = #"<UI version="3"><Row><Media ref="m-1234567890-1" size="compact" /><Stack><Heading text="A recipe video" /><Text text="A short description of the video that wraps naturally in the remaining space." /></Stack></Row></UI>"#
+        let stacked = row.replacingOccurrences(of: "<Row>", with: "<Stack>").replacingOccurrences(of: "</Row>", with: "</Stack>")
+        let video = try #require(WebSearchMedia(json: .object([
+            "kind": .string("video"), "title": .string("A recipe video"),
+            "url": .string("https://example.com/watch"), "mediaRef": .string("m-1234567890-1")
+        ])))
+        let media = InteractiveUIMediaIndex([video])
+        let citations = InteractiveUICitations([], onTap: { _ in })
+        func height(_ source: String) async throws -> CGFloat {
+            let result = await InteractiveUICompiler.shared.compile(source, closed: true)
+            let document = try #require(result)
+            let values = InteractiveUIState(defaults: document.defaults, previous: nil)
+            let view = InteractiveUINodes(nodes: document.nodes, values: values, media: media, citations: citations)
+                .dynamicTypeSize(.large)
+                .frame(width: 340)
+            return UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 340, height: 1000)).height
+        }
+        let rowHeight = try await height(row)
+        let stackedHeight = try await height(stacked)
+        #expect(rowHeight < stackedHeight)
     }
 
     @Test func versionFourDecodesNamedIconsAndKeepsVersionThreeStrict() async throws {

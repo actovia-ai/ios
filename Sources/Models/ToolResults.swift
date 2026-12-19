@@ -333,7 +333,7 @@ public struct MapItineraryDetails: JSONValueDecodable {
             type = fields.nonEmpty("type")
             timeLabel = fields.nonEmpty("timeLabel")
             note = fields.nonEmpty("note")
-            rating = fields.double("rating")
+            rating = fields.double("rating").flatMap { $0 > 0 && $0 <= 5 ? $0 : nil }
             reviewCount = fields.int("reviewCount")
             phone = fields.nonEmpty("phone")
             websiteUri = fields.nonEmpty("websiteUri")

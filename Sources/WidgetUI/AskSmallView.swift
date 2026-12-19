@@ -48,6 +48,9 @@ public struct AskSmallView: View {
 /// "Ask Actovia…" with the marigold send glyph.
 struct AskCapsule: View {
     let ink: Color
+    var height: CGFloat = 36
+
+    private var sendSize: CGFloat { min(32, height - 10) }
 
     var body: some View {
         HStack {
@@ -55,10 +58,10 @@ struct AskCapsule: View {
                 .lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             Image(systemName: "arrow.up").font(.caption.weight(.bold)).foregroundStyle(.black.opacity(0.8))
-                .frame(width: 26, height: 26).background(OdyPalette.marigold, in: .circle)
+                .frame(width: sendSize, height: sendSize).background(OdyPalette.marigold, in: .circle)
                 .accessibilityHidden(true)
         }
-        .padding(.leading, 12).padding(.trailing, 5).frame(height: 36)
+        .padding(.leading, 12).padding(.trailing, (height - sendSize) / 2).frame(height: height)
         .background(ink.opacity(0.16), in: .capsule)
     }
 }

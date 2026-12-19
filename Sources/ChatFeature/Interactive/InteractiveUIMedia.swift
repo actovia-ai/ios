@@ -15,6 +15,7 @@ struct InteractiveUIMediaIndex: Sendable {
 struct InteractiveUIMedia: View {
     let item: WebSearchMedia
     let node: InteractiveUINode
+    var thumbnailOnly = false
     @Environment(\.openURL) private var openURL
     @State private var viewer = false
 
@@ -57,9 +58,11 @@ struct InteractiveUIMedia: View {
                                     .symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.55))
                             }
                             .clipShape(CardStyle.innerShape)
-                        Text(verbatim: video.title).font(.subheadline.weight(.medium)).lineLimit(3)
-                        if let meta = SearchVideoCards.meta(video) {
-                            Text(verbatim: meta).font(.caption).foregroundStyle(.secondary)
+                        if !thumbnailOnly {
+                            Text(verbatim: video.title).font(.subheadline.weight(.medium)).lineLimit(3)
+                            if let meta = SearchVideoCards.meta(video) {
+                                Text(verbatim: meta).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }

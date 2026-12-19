@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 import WidgetKitShared
 
-/// Home Screen, medium, as Claude's widget: the Ask capsule and four round buttons under it — a photo, a word, Health
+/// Home Screen, medium: the Ask capsule and four round buttons under it — a photo, a word, Health
 /// and the latest chat. Nothing of the day's numbers or the chats' titles is drawn here (the Lock Screen keeps the
 /// numbers): a glance shows what to do, not what was.
 public struct AskMediumView: View {
@@ -20,7 +20,7 @@ public struct AskMediumView: View {
     public var body: some View {
         let ink = WidgetInk.color(at: date, calendar: calendar)
         VStack(spacing: 0) {
-            Link(destination: DeepLink.newChat(prompt: nil).url) { AskCapsule(ink: ink) }
+            Link(destination: DeepLink.newChat(prompt: nil).url) { AskCapsule(ink: ink, height: 52) }
             // The buttons centred in what is left under the capsule, not pressed to the bottom edge.
             Spacer(minLength: 8)
             HStack(spacing: 0) {
@@ -29,7 +29,7 @@ public struct AskMediumView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .widgetURL(DeepLink.newChat(prompt: nil).url)

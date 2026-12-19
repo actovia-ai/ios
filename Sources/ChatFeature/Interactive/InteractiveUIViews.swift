@@ -8,6 +8,7 @@ struct InteractiveUINodes: View {
     let media: InteractiveUIMediaIndex
     let citations: InteractiveUICitations
     var spacing: CGFloat = 10
+    var captionedMedia = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) { children }
@@ -23,7 +24,9 @@ struct InteractiveUINodes: View {
         ForEach(nodes.enumerated().map { index, node in
             IdentifiedNode(id: node.key ?? "\(node.type.rawValue)-\(index)", node: node)
         }) { entry in
-            AnyView(item(entry.node))
+            AnyView(item(entry.node, thumbnailOnly: captionedMedia)
+                .frame(maxWidth: captionedMedia && entry.node.type == .stack ? .infinity : nil, alignment: .leading)
+                .layoutPriority(captionedMedia && entry.node.type == .stack ? 1 : 0))
         }
     }
 
@@ -31,10 +34,18 @@ struct InteractiveUINodes: View {
     @Environment(\.horizontalSizeClass) private var widthClass
 
     @ViewBuilder
-    private func item(_ node: InteractiveUINode) -> some View {
+    private func item(_ node: InteractiveUINode, thumbnailOnly: Bool = false) -> some View {
+        // The desktop treats a compact media + text stack as one illustrated row.
+        // ViewThatFits measures the ideal width of Markdown text, which can be
+        // very large even though it happily wraps in a constrained column.
+        let mediaRow = node.type == .row && node.children.count == 2
+            && node.children.contains { $0.type == .media && $0.text("size") == "compact" }
+            && node.children.contains { child in
+                child.type == .stack && child.children.contains { $0.type == .heading || $0.type == .text }
+            }
         let nested = InteractiveUINodes(
             nodes: node.children, values: values, media: media, citations: citations,
-            spacing: gap(node))
+            spacing: gap(node), captionedMedia: mediaRow)
         switch node.type {
         case .card:
             VStack(alignment: .leading, spacing: 12) {
@@ -49,6 +60,11 @@ struct InteractiveUINodes: View {
         case .row:
             if dynamicType.isAccessibilitySize {
                 nested
+            } else if mediaRow {
+                HStack(alignment: .center, spacing: gap(node)) {
+                    nested.children
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: gap(node)) {
@@ -120,7 +136,7 @@ struct InteractiveUINodes: View {
             InteractiveUIDiagram(node: node)
         case .media:
             if let item = media.byRef[node.text("ref")] {
-                InteractiveUIMedia(item: item, node: node)
+                InteractiveUIMedia(item: item, node: node, thumbnailOnly: thumbnailOnly)
             }
         case .question, .option, .series, .point, .rect, .line, .circle, .path, .label, .layer, .badge, .choice, .data, .list:
             EmptyView()

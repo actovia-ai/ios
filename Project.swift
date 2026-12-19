@@ -103,8 +103,6 @@ let project = Project(
                         "Actovia uses the camera to scan the pairing code shown on your computer, and to take photos you add to a chat.",
                     "NSFaceIDUsageDescription":
                         "Actovia uses Face ID to unlock the connection to your computer.",
-                    "NSLocationWhenInUseUsageDescription":
-                        "Actovia uses your location to show your position on the itinerary map and center the map when you tap the location button.",
                     "NSPhotoLibraryAddUsageDescription":
                         "Actovia saves the images you choose to your photo library.",
                     "NSHealthShareUsageDescription":
