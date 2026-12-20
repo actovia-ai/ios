@@ -417,9 +417,29 @@ enum MarkdownRunSnap {
         }
         guard paragraphs.count > 1 else { return text }
         let lines = MarkdownTextMeasure.lines(of: text, width: width)
+        // Both paragraphs and TextKit's lines are in document order. Retain the first possible
+        // overlapping line for the next paragraph instead of scanning the entire run per paragraph.
+        var firstCandidate = 0
         let blocks = paragraphs.compactMap { paragraph -> Block? in
-            let own = lines.filter { NSIntersectionRange($0.range, paragraph).length > 0 || $0.range.location == paragraph.location }
-            guard let first = own.first, let bottom = own.map(\.bottom).max() else { return nil }
+            while firstCandidate < lines.count,
+                NSMaxRange(lines[firstCandidate].range) <= paragraph.location,
+                lines[firstCandidate].range.location != paragraph.location
+            {
+                firstCandidate += 1
+            }
+            var first: MarkdownTextMeasure.Line?
+            var bottom: CGFloat = 0
+            var index = firstCandidate
+            while index < lines.count {
+                let line = lines[index]
+                guard line.range.location < NSMaxRange(paragraph) || line.range.location == paragraph.location else { break }
+                if NSIntersectionRange(line.range, paragraph).length > 0 || line.range.location == paragraph.location {
+                    bottom = first == nil ? line.bottom : max(bottom, line.bottom)
+                    if first == nil { first = line }
+                }
+                index += 1
+            }
+            guard let first else { return nil }
             return Block(range: paragraph, top: first.top, bottom: bottom, baseline: first.baseline)
         }
         guard let first = blocks.first else { return text }

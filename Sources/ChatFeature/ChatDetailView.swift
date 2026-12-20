@@ -95,7 +95,7 @@ public struct ChatDetailView: View, Equatable {
         self.onInitialMessageSent = onInitialMessageSent
         makeObjects = {
             ChatScreenObjects(
-                chatId: chatId, title: title, apiClient: apiClient, streamManager: streamManager,
+                chatId: chatId, title: title, isNew: isNew, apiClient: apiClient, streamManager: streamManager,
                 serverConfig: serverConfig,
                 offlineStore: offlineStore)
         }
@@ -678,11 +678,11 @@ final class ChatScreenObjects {
     let entities: EntityLoader
 
     init(
-        chatId: String, title: String?, apiClient: APIClient, streamManager: ChatStreamManager,
+        chatId: String, title: String?, isNew: Bool, apiClient: APIClient, streamManager: ChatStreamManager,
         serverConfig: ServerConfigStore, offlineStore: OfflineChatStore?
     ) {
         viewModel = ChatDetailViewModel(
-            chatId: chatId, title: title, apiClient: apiClient, streamManager: streamManager,
+            chatId: chatId, title: title, isNew: isNew, apiClient: apiClient, streamManager: streamManager,
             serverConfig: serverConfig,
             offlineStore: offlineStore, status: apiClient.status ?? .shared)
         imageLoader = GeneratedImageLoader(apiClient: apiClient)

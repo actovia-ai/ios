@@ -93,7 +93,7 @@ struct InteractiveUIChart: View {
                     let color = grouped ? item.color : interactiveUIColor(point.tone, accent: ink)
                     if isBar {
                         BarMark(x: .value("Category", point.id), y: .value("Value", point.value))
-                            .position(by: .value("Series", item.id))
+                            .position(by: .value("Series", String(item.id)), axis: .horizontal, span: .ratio(0.8))
                             .foregroundStyle(color)
                             .cornerRadius(3)
                     } else {
@@ -109,6 +109,7 @@ struct InteractiveUIChart: View {
         }
         .chartXScale(domain: ids)
         .chartYScale(domain: domain)
+        .chartPlotStyle { $0.clipped() }
         .chartYAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) {
                 AxisGridLine()

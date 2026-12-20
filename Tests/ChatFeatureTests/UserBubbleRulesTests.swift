@@ -9,6 +9,16 @@ struct UserBubbleRulesTests {
     private let line: CGFloat = 20
     private var cap: CGFloat { UserBubbleRules.cap(lineHeight: line, lineSpacing: 4) }
 
+    @MainActor
+    @Test func stableUserRowUpdatesWhenItsContentOrExpansionChanges() {
+        let row = UserBubble(text: "Question", messageId: "u1")
+        #expect(row == UserBubble(text: "Question", messageId: "u1"))
+        #expect(row != UserBubble(text: "Question", messageId: "u1", isExpanded: true))
+        #expect(row != UserBubble(text: "New question", messageId: "u1"))
+        #expect(row != UserBubble(text: "Question", messageId: "u1", images: ["image"]))
+        #expect(row != UserBubble(text: "Question", messageId: "u2"))
+    }
+
     @Test("a message that opens with an answer fence is the answer, whatever follows; any other is plain")
     func kind() {
         let fence = #"```actovia-answer\#n{"block":"ask","ref":"r1","title":"T"}\#n```"#

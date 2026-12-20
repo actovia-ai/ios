@@ -63,6 +63,7 @@ struct TranscriptRows: View {
                         images: UserImages.dataURLs(of: message), files: message.fileAttachments,
                         isExpanded: expandedMessages.contains(message.id),
                         expand: { expandedMessages.insert(message.id) })
+                    .equatable()
                 case .assistantTurn(let turn):
                     let isStreaming = turn.id == streamingTurnId
                     let canRegenerate = turn.id == actions.regenerableTurnId
@@ -405,14 +406,14 @@ private struct FollowUpButtons: View {
     }
 }
 
-public struct UserBubble: View {
-    let text: String
-    var messageId = ""
+public struct UserBubble: View, Equatable {
+    nonisolated let text: String
+    nonisolated var messageId = ""
     /// The pictures the question was asked with, drawn above the bubble.
-    var images: [String] = []
-    var files: [ChatFileAttachment] = []
+    nonisolated var images: [String] = []
+    nonisolated var files: [ChatFileAttachment] = []
     /// Opened with Show more, by the owner that keeps it open (`TranscriptRows`).
-    var isExpanded = false
+    nonisolated var isExpanded = false
     var expand: (() -> Void)?
     @Environment(\.colorTone) private var tone
     @Environment(\.colorScheme) private var colorScheme
@@ -425,6 +426,12 @@ public struct UserBubble: View {
 
     /// The bubble sets its lines closer than an answer does.
     private static let lineSpacingScale: CGFloat = 0.6
+
+    /// The user's sent message remains stable while a later answer streams. Expansion is kept by its row ID.
+    public nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.messageId == rhs.messageId && lhs.text == rhs.text && lhs.images == rhs.images
+            && lhs.files == rhs.files && lhs.isExpanded == rhs.isExpanded
+    }
 
     public init(
         text: String, messageId: String = "", images: [String] = [], files: [ChatFileAttachment] = [],

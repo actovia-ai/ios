@@ -116,7 +116,7 @@ public final class ChatDetailViewModel {
     /// The heads-up a tool asked the server to relay, shown over the composer for a few seconds. The text is the
     /// server's own: shown as it is, never translated.
     public private(set) var notice: StreamNotice?
-    /// True once the transcript is known: history loaded, or re-attached to an in-flight turn.
+    /// True once the transcript is known: a new empty chat, loaded history or an attached in-flight turn.
     /// Nothing is sent before that: a finished run is merged into the transcript the phone
     /// holds (protocol 2), so the transcript has to be there first — as the desktop does not
     /// render a chat before its history.
@@ -195,20 +195,20 @@ public final class ChatDetailViewModel {
 
     /// `noticeLifetime` is how long a notice stays up; `noticeSleep` waits it out — a test hands in one it controls.
     public convenience init(
-        chatId: String, title: String? = nil, apiClient: APIClient, streamManager: ChatStreamManager,
+        chatId: String, title: String? = nil, isNew: Bool = false, apiClient: APIClient, streamManager: ChatStreamManager,
         serverConfig: ServerConfigStore, noticeLifetime: Duration = .seconds(6),
         noticeSleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         offlineStore: OfflineChatStore? = nil, status: ConnectionStatus = .shared
     ) {
         self.init(
-            chatId: chatId, title: title, apiClient: apiClient, streamManager: streamManager,
+            chatId: chatId, title: title, isNew: isNew, apiClient: apiClient, streamManager: streamManager,
             serverConfig: serverConfig, noticeLifetime: noticeLifetime, noticeSleep: noticeSleep, readAloud: nil,
             offlineStore: offlineStore, status: status)
     }
 
     /// `readAloud`: a test's stand-in for the computer's speech and the phone's audio.
     init(
-        chatId: String, title: String?, apiClient: APIClient, streamManager: ChatStreamManager,
+        chatId: String, title: String?, isNew: Bool = false, apiClient: APIClient, streamManager: ChatStreamManager,
         serverConfig: ServerConfigStore, noticeLifetime: Duration,
         noticeSleep: @escaping @Sendable (Duration) async throws -> Void, readAloud: ReadAloudModel?,
         offlineStore: OfflineChatStore? = nil, status: ConnectionStatus = .shared
@@ -217,6 +217,7 @@ public final class ChatDetailViewModel {
         self.connection = status
         self.chatId = chatId
         self.chatTitle = Self.oneLine(title)
+        self.hasLoadedHistory = isNew
         self.apiClient = apiClient
         self.streamManager = streamManager
         self.serverConfig = serverConfig
@@ -338,7 +339,7 @@ public final class ChatDetailViewModel {
             hasLoadedHistory = true
             status = .streaming
             await consume(updates)
-        } else if isNew, !hasLoadedHistory {
+        } else if isNew, messages.isEmpty || isTurnInFlight {
             openedWithMessages = false
             hasLoadedHistory = true
         } else {

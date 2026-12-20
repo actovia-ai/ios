@@ -178,10 +178,10 @@ struct MarkdownTextRunTests {
         #expect(rules.first.map { $0.frame.height > 0 } == true)
     }
 
-    @Test("snapped at a width, each block's first baseline is on the pixel it had standing alone in the stack")
-    func snapped() throws {
-        let run = run(
-            "A paragraph long enough to wrap onto a second line at this width, or a third.\n\n### Heading\n\n- one\n- two\n\nAfter.")
+    @Test("snapped at a width, each block's first baseline is on the pixel it had standing alone in the stack", arguments: [1, 24])
+    func snapped(repetitions: Int) throws {
+        let sample = "A paragraph long enough to wrap onto a second line at this width, or a third.\n\n### Heading\n\n- one\n- two\n\nAfter."
+        let run = run(Array(repeating: sample, count: repetitions).joined(separator: "\n\n"))
         let scale: CGFloat = 3
         func up(_ value: CGFloat) -> CGFloat { MarkdownTextMeasure.pixels(value, scale: scale, .up) }
         func nearest(_ value: CGFloat) -> CGFloat { MarkdownTextMeasure.pixels(value, scale: scale, .toNearestOrAwayFromZero) }
@@ -198,7 +198,7 @@ struct MarkdownTextRunTests {
         }
         let natural = blocks(run.text)
         let snapped = blocks(MarkdownRunSnap.snapped(run.text, width: width, scale: scale))
-        try #require(natural.count == 5 && snapped.count == 5)
+        try #require(natural.count == 5 * repetitions && snapped.count == natural.count)
         // Standing alone: each block as tall as its text up to a pixel, on the pixel nearest its place, its first
         // baseline on the pixel nearest it; the text view's are all raised by the first one's lift.
         let lift = up(natural[0].baseline) - nearest(natural[0].baseline)

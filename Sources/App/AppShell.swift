@@ -396,10 +396,12 @@ struct AppShell: View {
         setSidebar(open: false)
     }
 
-    private func startNewChat() {
+    private func startNewChat(focusComposer: Bool = true) {
         pendingAsk = nil
         healthAsk = nil
         activeChat = .new()
+        draft = focusComposer ? (activeChat.id, "") : nil
+        opening = nil
         workspace = .chat
         setSidebar(open: false)
     }
@@ -410,7 +412,7 @@ struct AppShell: View {
         settings = nil
         switch link {
         case .newChat(let prompt, let opens):
-            startNewChat()
+            startNewChat(focusComposer: false)
             // An empty draft still focuses the composer: the link is "ask something" — unless the camera or the
             // microphone is what opens, when the keyboard would only be in the way.
             if let prompt {

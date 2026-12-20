@@ -1,5 +1,6 @@
 import Foundation
 import Markdown
+import os
 
 public struct MarkdownParseResult: Equatable, Sendable {
     public let blocks: [MarkdownBlock]
@@ -15,11 +16,15 @@ public struct MarkdownParseResult: Equatable, Sendable {
 }
 
 public enum MarkdownParser {
+    private static let signposter = OSSignposter(subsystem: "app.yancey.actovia.ios", category: "Markdown")
+
     public static func parse(_ text: String) -> [MarkdownBlock] {
         parse(text, source: 0).blocks
     }
 
     public static func parse(_ text: String, source: Int) -> MarkdownParseResult {
+        let interval = signposter.beginInterval("Parse Markdown")
+        defer { signposter.endInterval("Parse Markdown", interval) }
         var (rewritten, citations) = MarkdownPreprocessor.rewriteCitations(text)
         var document = MarkdownPreprocessor.parseDocument(rewritten)
         if rewritten.contains("*"), let flanked = MarkdownPreprocessor.cjkEmphasis(rewritten, document: document) {

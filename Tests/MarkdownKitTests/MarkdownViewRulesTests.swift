@@ -447,6 +447,25 @@ struct MarkdownLayoutRulesTests {
         .heading(level: level, content: AttributedString("h"))
     }
 
+    @MainActor
+    @Test func tableWidthCapRecalculatesWhenItsContentOrLimitChanges() {
+        func cell(_ text: String, cap: CGFloat) -> some View {
+            MarkdownWidthCap(maxWidth: cap) { Text(text) }
+        }
+        let host = UIHostingController(rootView: cell("Short", cap: 120))
+        let proposal = CGSize(width: 400, height: 1000)
+        let short = host.sizeThatFits(in: proposal)
+        let longText = Array(repeating: "longer text in a table cell", count: 5).joined(separator: " ")
+        host.rootView = cell(longText, cap: 120)
+        let long = host.sizeThatFits(in: proposal)
+        #expect(long.height > short.height)
+        #expect(long.width <= 120)
+        host.rootView = cell(longText, cap: 240)
+        let wider = host.sizeThatFits(in: proposal)
+        #expect(wider.width > long.width)
+        #expect(wider.height < long.height)
+    }
+
     @Test("the first block has no gap")
     func first() {
         #expect(MarkdownLayoutRules.gap(after: nil, before: paragraph, inList: false) == 0)

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import os
 
 /// The text view a settled text stands in. A long press selects a word, the handles extend the range, and the
 /// system's menu copies it — what `Text` with a custom renderer cannot offer.
@@ -209,6 +210,7 @@ struct MarkdownTextMeasurement: Equatable {
 /// Measures a text as a text view sets it, without one.
 @MainActor
 enum MarkdownTextMeasure {
+    private static let signposter = OSSignposter(subsystem: "app.yancey.actovia.ios", category: "Markdown")
     private static let storage = NSTextContentStorage()
     private static let container: NSTextContainer = {
         let container = NSTextContainer(size: .zero)
@@ -230,6 +232,8 @@ enum MarkdownTextMeasure {
 
     static func measure(_ text: NSAttributedString, width: CGFloat) -> MarkdownTextMeasurement? {
         guard text.length > 0 else { return nil }
+        let interval = signposter.beginInterval("Measure text")
+        defer { signposter.endInterval("Measure text", interval) }
         storage.attributedString = text
         defer { storage.attributedString = nil }
         container.size = CGSize(width: min(width, widest), height: 0)
@@ -286,6 +290,8 @@ enum MarkdownTextMeasure {
 
     /// `lines(in:)` of a text set at `width`, without a text view.
     static func lines(of text: NSAttributedString, width: CGFloat) -> [Line] {
+        let interval = signposter.beginInterval("Layout text lines")
+        defer { signposter.endInterval("Layout text lines", interval) }
         storage.attributedString = text
         defer { storage.attributedString = nil }
         container.size = CGSize(width: width, height: 0)

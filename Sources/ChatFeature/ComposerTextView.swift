@@ -115,13 +115,14 @@ public struct ComposerTextView: UIViewRepresentable {
             view.text = text
             view.updatePlaceholder()
         }
-        view.placeholderLabel.text = placeholder
+        if view.placeholderLabel.text != placeholder { view.placeholderLabel.text = placeholder }
         view.onPasteImages = onPasteImages
         view.onReturnKey = onReturnKey
-        view.tintColor = UIColor(tint)
+        let color = UIColor(tint)
+        if view.tintColor != color { view.tintColor = color }
         let enabled = context.environment.isEnabled
-        view.isEditable = enabled
-        view.isSelectable = enabled
+        if view.isEditable != enabled { view.isEditable = enabled }
+        if view.isSelectable != enabled { view.isSelectable = enabled }
         if isFocused, enabled, !view.isFirstResponder, view.window != nil {
             DispatchQueue.main.async { view.becomeFirstResponder() }
         } else if !isFocused, view.isFirstResponder {
@@ -142,6 +143,8 @@ public struct ComposerTextView: UIViewRepresentable {
     /// One line at least (the placeholder's), `maxLines` at most; past that the text scrolls.
     static func height(of view: UITextView, width: CGFloat, maxLines: Int) -> (height: CGFloat, scrolls: Bool) {
         let lineHeight = view.font?.lineHeight ?? 22
+        // The field has zero text insets. The empty composer is visible during every streamed update.
+        if view.text.isEmpty { return (ceil(lineHeight), false) }
         let fitting = view.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
         let cap = ceil(lineHeight * CGFloat(maxLines))
         return (min(max(fitting, ceil(lineHeight)), cap), fitting > cap)

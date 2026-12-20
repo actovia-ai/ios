@@ -171,9 +171,9 @@ private struct Harness {
         manager = ChatStreamManager(sseClient: SSEClient(session: session))
     }
 
-    func makeViewModel(chatId: String = "c1", title: String? = nil) -> ChatDetailViewModel {
+    func makeViewModel(chatId: String = "c1", title: String? = nil, isNew: Bool = false) -> ChatDetailViewModel {
         ChatDetailViewModel(
-            chatId: chatId, title: title, apiClient: apiClient, streamManager: manager, serverConfig: config)
+            chatId: chatId, title: title, isNew: isNew, apiClient: apiClient, streamManager: manager, serverConfig: config)
     }
 }
 
@@ -809,7 +809,10 @@ struct ChatDetailViewModelTests {
     func aNewChatSkipsTheHistoryRead() async throws {
         let recorder = RequestRecorder()
         serve(history: historyRowsJSON, recorder: recorder)
-        let vm = Harness().makeViewModel()
+        let vm = Harness().makeViewModel(isNew: true)
+        #expect(vm.hasLoadedHistory)
+        #expect(vm.showsEmptyState)
+        #expect(!Harness().makeViewModel().hasLoadedHistory)
         await vm.onAppear(isNew: true)
         #expect(vm.hasLoadedHistory)
         #expect(vm.messages.isEmpty)

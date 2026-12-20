@@ -92,16 +92,24 @@ struct MarkdownTableView: View {
 }
 
 private struct MarkdownTableWidth: Layout {
+    typealias Cache = (limit: CGFloat, size: CGSize)?
     let minimum: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    func makeCache(subviews: Subviews) -> Cache { nil }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         guard let grid = subviews.first else { return .zero }
+        // Repeated proposals ask for the same grid size. SwiftUI invalidates the cache when the
+        // layout or cells change, and a new viewport width also needs a new measurement.
+        if let cache, cache.limit == minimum { return cache.size }
         let width = max(minimum, grid.sizeThatFits(.unspecified).width)
         let height = grid.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-        return CGSize(width: width, height: height)
+        let size = CGSize(width: width, height: height)
+        cache = (minimum, size)
+        return size
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
     }
 }
@@ -109,15 +117,21 @@ private struct MarkdownTableWidth: Layout {
 /// A cell's width is its natural width capped at `maxWidth`, whatever the grid proposes: inside the
 /// horizontal scroll view a cell must wrap at the cap, never be squeezed to fit the screen.
 struct MarkdownWidthCap: Layout {
+    typealias Cache = (limit: CGFloat, size: CGSize)?
     let maxWidth: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    func makeCache(subviews: Subviews) -> Cache { nil }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         guard let subview = subviews.first else { return .zero }
+        if let cache, cache.limit == maxWidth { return cache.size }
         let width = min(subview.sizeThatFits(.unspecified).width, maxWidth)
-        return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        let size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        cache = (maxWidth, size)
+        return size
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }

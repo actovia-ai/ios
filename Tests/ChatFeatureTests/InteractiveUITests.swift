@@ -136,6 +136,55 @@ struct InteractiveUITests {
     }
 
     @MainActor
+    @Test func threeSeriesBarChartFitsNarrowPhoneWidth() async throws {
+        let source = """
+            <UI version="5"><BarChart label="Daily budget" suffix=" yen">
+                <Series label="Accommodation" tone="positive"><Point label="Tokyo" value="12000" /><Point label="Kyoto" value="11000" /><Point label="Osaka" value="8500" /></Series>
+                <Series label="Food" tone="caution"><Point label="Tokyo" value="6000" /><Point label="Kyoto" value="6000" /><Point label="Osaka" value="5500" /></Series>
+                <Series label="Transport"><Point label="Tokyo" value="2500" /><Point label="Kyoto" value="2500" /><Point label="Osaka" value="2000" /></Series>
+            </BarChart></UI>
+            """
+        let result = try #require(await InteractiveUICompiler.shared.compile(source, closed: true))
+        let chart = try #require(result.nodes.first)
+        let renderer = ImageRenderer(content: InteractiveUIChart(node: chart, values: InteractiveUIState(defaults: [:], previous: nil))
+            .frame(width: 260).background(Color.black).environment(\.colorScheme, .dark))
+        let image = try #require(renderer.uiImage)
+        #expect(image.size.width == 260)
+        let pixels = try #require(image.cgImage)
+        let width = pixels.width
+        let height = pixels.height
+        let context = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(pixels, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let bytes = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+
+        // Near zero, all nine bars must occupy independent horizontal slots. Grey axes and text
+        // cannot count as bars, and clipping overlapping bars at the chart edge cannot pass.
+        func coloredSpans(at y: Int) -> [Range<Int>] {
+            var spans: [Range<Int>] = []
+            var start: Int?
+            for x in 0..<width {
+                let offset = y * context.bytesPerRow + x * 4
+                let brightest = max(bytes[offset], bytes[offset + 1], bytes[offset + 2])
+                let darkest = min(bytes[offset], bytes[offset + 1], bytes[offset + 2])
+                if brightest > 100, brightest - darkest > 70 {
+                    if start == nil { start = x }
+                } else if let first = start {
+                    spans.append(first..<x)
+                    start = nil
+                }
+            }
+            if let start { spans.append(start..<width) }
+            return spans.filter { $0.count >= 4 }
+        }
+        #expect((0..<height).contains { y in
+            let spans = coloredSpans(at: y)
+            return spans.count == 9 && (spans.last?.upperBound ?? width) <= width - 20
+        })
+    }
+
+    @MainActor
     @Test func streamedUpdatesKeepAdjustedBindingsAndResetTheirValues() throws {
         let initial = InteractiveUIState(defaults: ["tokens": 160], previous: nil)
         let tokens = try #require(initial.bindings["tokens"])
