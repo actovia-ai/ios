@@ -22,7 +22,7 @@ struct ColorToneAndCatalogTests {
 
     @Test("the tones are the desktop's ColorToneSchema, in its order")
     func tonesMatchDesktop() {
-        #expect(ColorTone.allCases.map(\.rawValue) == ["neutral", "emerald", "blue", "violet", "rose", "orange", "yellow"])
+        #expect(ColorTone.allCases.map(\.rawValue) == ["neutral", "emerald", "blue", "violet", "rose", "pink", "orange", "yellow"])
     }
 
     @Test("solid color fills match the desktop palette in either appearance")
@@ -30,6 +30,7 @@ struct ColorToneAndCatalogTests {
         let expected: [ColorTone: OKLCH] = [
             .emerald: OKLCH(lightness: 0.432, chroma: 0.095, hue: 166.913),
             .blue: OKLCH(lightness: 0.424, chroma: 0.199, hue: 265.638),
+            .pink: OKLCH(lightness: 0.52, chroma: 0.14, hue: 345),
             .yellow: OKLCH(lightness: 0.476, chroma: 0.114, hue: 61.907),
         ]
         for (tone, fill) in expected {

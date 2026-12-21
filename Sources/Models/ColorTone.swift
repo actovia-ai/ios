@@ -4,7 +4,7 @@ import Foundation
 /// plain text on the desktop, so anything it does not know, or no value at all, reads as `neutral`, as there.
 /// The action, ink and bubble tokens mirror the desktop palette in globals.css.
 public enum ColorTone: String, CaseIterable, Sendable, Identifiable {
-    case neutral, emerald, blue, violet, rose, orange, yellow
+    case neutral, emerald, blue, violet, rose, pink, orange, yellow
 
     public var id: String { rawValue }
 
@@ -46,6 +46,7 @@ public enum ColorTone: String, CaseIterable, Sendable, Identifiable {
         case .blue: OKLCH(lightness: 0.424, chroma: 0.199, hue: 265.638)
         case .violet: OKLCH(lightness: 0.432, chroma: 0.232, hue: 292.759)
         case .rose: OKLCH(lightness: 0.455, chroma: 0.188, hue: 13.697)
+        case .pink: OKLCH(lightness: 0.52, chroma: 0.14, hue: 345)
         case .orange: OKLCH(lightness: 0.470, chroma: 0.157, hue: 37.304)
         case .yellow: OKLCH(lightness: 0.476, chroma: 0.114, hue: 61.907)
         }
@@ -57,6 +58,8 @@ public enum ColorTone: String, CaseIterable, Sendable, Identifiable {
         case (.blue, .dark): OKLCH(lightness: 0.707, chroma: 0.165, hue: 254.624)
         case (.violet, .dark): OKLCH(lightness: 0.702, chroma: 0.183, hue: 293.541)
         case (.rose, .dark): OKLCH(lightness: 0.712, chroma: 0.194, hue: 13.428)
+        case (.pink, .dark): OKLCH(lightness: 0.77, chroma: 0.15, hue: 345)
+        case (.pink, .light): OKLCH(lightness: 0.47, chroma: 0.145, hue: 345)
         case (.orange, .dark): OKLCH(lightness: 0.750, chroma: 0.183, hue: 55.934)
         case (.yellow, .dark): OKLCH(lightness: 0.852, chroma: 0.199, hue: 91.936)
         case (.yellow, .light): OKLCH(lightness: 0.421, chroma: 0.095, hue: 57.708)
@@ -118,6 +121,7 @@ public enum ColorTone: String, CaseIterable, Sendable, Identifiable {
         case .blue: RGB(hex: 0x5480F0)
         case .violet: RGB(hex: 0x8553E7)
         case .rose: RGB(hex: 0xE17EAD)
+        case .pink: RGB(hex: 0xF68BCA)
         case .orange: RGB(hex: 0xDE8344)
         case .yellow: RGB(hex: 0xEDC859)
         }

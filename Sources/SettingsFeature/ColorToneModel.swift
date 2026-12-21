@@ -103,6 +103,7 @@ extension ColorTone {
         case .blue: LocalizedStringResource("settings:general.colorTone.tones.blue")
         case .violet: LocalizedStringResource("settings:general.colorTone.tones.violet")
         case .rose: LocalizedStringResource("settings:general.colorTone.tones.rose")
+        case .pink: LocalizedStringResource("settings:general.colorTone.tones.pink")
         case .orange: LocalizedStringResource("settings:general.colorTone.tones.orange")
         case .yellow: LocalizedStringResource("settings:general.colorTone.tones.yellow")
         }
