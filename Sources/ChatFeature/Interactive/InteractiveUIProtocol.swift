@@ -48,6 +48,22 @@ struct InteractiveUINode: Codable, Equatable, Sendable {
         guard case .object(let fields) = expression else { return .nan }
         if let value = fields["number"]?.numberValue { return value }
         if let name = fields["variable"]?.stringValue { return lookup(name) ?? .nan }
+        if let function = fields["function"]?.stringValue, case .array(let arguments)? = fields["args"] {
+            let values = arguments.map { evaluate($0, lookup: lookup) }
+            guard values.allSatisfy(\.isFinite) else { return .nan }
+            switch (function, values.count) {
+            case ("min", 2): return min(values[0], values[1])
+            case ("max", 2): return max(values[0], values[1])
+            case ("abs", 1): return abs(values[0])
+            case ("round", 1):
+                let lower = floor(values[0])
+                return values[0] - lower >= 0.5 ? lower + 1 : lower
+            case ("floor", 1): return floor(values[0])
+            case ("ceil", 1): return ceil(values[0])
+            case ("clamp", 3) where values[1] <= values[2]: return min(values[2], max(values[1], values[0]))
+            default: return .nan
+            }
+        }
         let left = evaluate(fields["left"], lookup: lookup)
         let right = evaluate(fields["right"], lookup: lookup)
         switch fields["operator"]?.stringValue {
@@ -89,6 +105,11 @@ actor InteractiveUICompiler {
         defer { context.exception = nil }
         guard context.exception == nil, let result, result.isString, let json = result.toString() else { return nil }
         return try? JSONDecoder().decode(InteractiveUIDocument.self, from: Data(json.utf8))
+    }
+
+    func decode(_ wire: JSONValue?) -> InteractiveUIDocument? {
+        guard !Task.isCancelled, let wire, let data = try? JSONEncoder().encode(wire) else { return nil }
+        return try? JSONDecoder().decode(InteractiveUIDocument.self, from: data)
     }
 
     /// Query evaluation uses the same bounded declarative runtime as the desktop. State is serialized as data.
@@ -154,7 +175,8 @@ enum InteractiveUIFences {
     @MainActor
     static func renderer(
         in source: String, other: MarkdownFencedBlocks?, media: InteractiveUIMediaIndex,
-        citations: [MarkdownCitation], onCitationTap: @escaping (Int) -> Void
+        citations: [MarkdownCitation], onCitationTap: @escaping (Int) -> Void,
+        compiledInteractiveUI: [JSONValue] = [], streaming: Bool = false
     ) -> MarkdownFencedBlocks? {
         guard source.contains(closedLanguage) || source.contains(liveLanguage) else { return other }
         let citationRouting = InteractiveUICitations(citations, onTap: onCitationTap)
@@ -163,9 +185,16 @@ enum InteractiveUIFences {
             guard language == closedLanguage || language == liveLanguage else {
                 return other?.view(language: language, code: code)
             }
+            let closed = language == closedLanguage
+            let body = code.trimmingCharacters(in: .whitespacesAndNewlines)
+            let compiled = compiledInteractiveUI.first { block in
+                guard case .object(let fields) = block else { return false }
+                return fields["closed"]?.boolValue == closed
+                    && fields["body"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) == body
+            }
             return AnyView(
                 InteractiveUIBlock(
-                    code: code, closed: language == closedLanguage, media: media, citations: citationRouting))
+                    code: code, closed: closed, media: media, citations: citationRouting, compiled: compiled, streaming: streaming))
         }
     }
 }
@@ -217,10 +246,20 @@ struct InteractiveUIBlock: View {
     let closed: Bool
     let media: InteractiveUIMediaIndex
     let citations: InteractiveUICitations
+    var compiled: JSONValue? = nil
+    var streaming = false
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var accent: Color {
+        colorScheme == .dark ? Color(red: 0.48, green: 0.68, blue: 0.97)
+            : Color(red: 0.20, green: 0.38, blue: 0.73)
+    }
 
     private struct Input: Equatable {
         let code: String
         let closed: Bool
+        let compiled: JSONValue?
     }
 
     private struct Resolution: Equatable {
@@ -235,7 +274,7 @@ struct InteractiveUIBlock: View {
     @State private var values: InteractiveUIState?
 
     var body: some View {
-        let input = Input(code: code, closed: closed)
+        let input = Input(code: code, closed: closed, compiled: compiled)
         // V7 and V8 share the declarative runtime. Earlier versions retain their per-cell native updates.
         let resolution: Resolution? = if let document, document.version >= 7, let values {
             Resolution(document: document, values: values.snapshot)
@@ -246,14 +285,25 @@ struct InteractiveUIBlock: View {
             } else if let document, let values {
                 InteractiveUINodes(
                     nodes: document.version >= 7 ? resolvedNodes : document.nodes,
-                    values: values, media: media, citations: citations)
+                    values: values, media: media, citations: citations, streaming: streaming)
             } else if closed && completedInput == input {
                 MarkdownCodeBlockView(language: InteractiveUIFences.language, code: code)
             }
         }
+        .environment(\.toneInk, accent)
+        .environment(\.toneAccent, Color(red: 0.22, green: 0.40, blue: 0.76))
+        .environment(\.accentGlyph, .white)
+        .tint(accent)
         .task(id: input) {
-            let result = await InteractiveUICompiler.shared.compile(input.code, closed: input.closed)
+            let result: InteractiveUIDocument?
+            if case .object(let compiled)? = input.compiled {
+                result = await InteractiveUICompiler.shared.decode(compiled["document"])
+            } else {
+                result = await InteractiveUICompiler.shared.compile(input.code, closed: input.closed)
+            }
             guard !Task.isCancelled else { return }
+            if result == nil, !input.closed, document != nil,
+                let completedInput, input.code.hasPrefix(completedInput.code) { return }
             values = result.map { InteractiveUIState(defaults: $0.defaults, previous: values) }
             document = result
             completedInput = input

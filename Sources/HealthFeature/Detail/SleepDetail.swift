@@ -85,7 +85,7 @@ struct SleepDetail: View {
             // Past this, stage names crowd the night out of the plot; the line below and VoiceOver carry the rest.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(height: bandHeight)
-            .sensoryFeedback(.selection, trigger: lit?.start) { old, new in old != nil && new != nil }
+            .actoviaFeedback(.selection, trigger: lit?.start) { old, new in old != nil && new != nil }
             Group {
                 if let s = lit {
                     Text(verbatim: "\(Self.label(s.stage)) · \(Self.span(s.start, s.end))")

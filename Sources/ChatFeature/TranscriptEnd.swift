@@ -1,3 +1,4 @@
+import OdyKit
 import SwiftUI
 
 /// Whether the end of a transcript is in view. Out of view, a button over the composer goes back to it, and a reply
@@ -17,6 +18,10 @@ enum TranscriptEnd {
 
     static func isAtEnd(distance: CGFloat) -> Bool { distance <= slack }
 
+    /// Following uses a tighter tolerance than the button's visibility.
+    /// Being partway up the transcript must not resume following.
+    static let followTolerance: CGFloat = 2
+
     /// `visibleRect` is the whole screen, bars included, in content coordinates; `containerSize` is not (it is the
     /// screen less the bars' insets), so the screen is read from the former.
     static func distance(_ geometry: ScrollGeometry) -> CGFloat {
@@ -25,7 +30,21 @@ enum TranscriptEnd {
             containerHeight: geometry.visibleRect.height, bottomInset: geometry.contentInsets.bottom)
     }
 
+    /// A lazy layout can shrink after estimating offscreen rows. Its previous
+    /// offset is then past the new end, leaving a blank screen. The screen
+    /// owner checks touch/follow intent before correcting it.
+    static func isPastEnd(_ geometry: ScrollGeometry) -> Bool {
+        distance(geometry) < -2
+            && geometry.visibleRect.minY > 0
+    }
+
     static func isAtEnd(_ geometry: ScrollGeometry) -> Bool { isAtEnd(distance: distance(geometry)) }
+
+    /// Observe only content-size changes that actually leave a gap at the end.
+    /// A lazy card can grow faster than SwiftUI's default size anchor adjusts.
+    static func followCorrectionHeight(_ geometry: ScrollGeometry) -> CGFloat {
+        distance(geometry) > followTolerance ? geometry.contentSize.height : 0
+    }
 }
 
 /// The reader's intent is independent of the current viewport: a card can grow and temporarily put
@@ -55,7 +74,7 @@ struct TranscriptFollow {
             isUserScrolling = true
         case .idle where isUserScrolling:
             isUserScrolling = false
-            followsEnd = distance <= 2
+            followsEnd = distance <= TranscriptEnd.followTolerance
             return followsEnd
         default:
             break
@@ -67,9 +86,13 @@ struct TranscriptFollow {
 /// The way back to the end of the transcript: a round glass button, centred over the composer.
 struct TranscriptEndButton: View {
     let action: () -> Void
+    @State private var taps = 0
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            taps += 1
+            action()
+        } label: {
             Label("chat:messageList.scrollToBottom", systemImage: "arrow.down")
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.semibold))
@@ -80,6 +103,7 @@ struct TranscriptEndButton: View {
         .foregroundStyle(.primary)
         .glassEffect(.regular.interactive(), in: .circle)
         .accessibilityIdentifier("scrollToEnd")
+        .actoviaFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 

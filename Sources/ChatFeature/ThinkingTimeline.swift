@@ -208,6 +208,13 @@ private struct TimelineStepRow: View {
             callText(call)
                 .textSelection(.enabled)
         }
+        if let prompt = call.imagePrompt {
+            Text(verbatim: prompt)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
         // An open card shows the command and the error itself.
         if let code = call.codeArgument, !isOpen {
             Text(verbatim: code)

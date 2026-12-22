@@ -1,5 +1,6 @@
 import Models
 import NetworkingKit
+import OdyKit
 import SwiftUI
 
 /// Settings: a hub of groups, each row pushing one page. The pages share one `SettingsStore`, and each page's view
@@ -17,6 +18,7 @@ public struct SettingsView: View {
     @State private var store: SettingsStore
     @State private var secrets: SecretsStatusModel
     @Environment(ColorToneModel.self) private var toneModel: ColorToneModel?
+    @AppStorage(ActoviaHaptics.preferenceKey) private var hapticFeedback = true
     @State private var path: [SettingsPage]
     /// Bumped when pairing changes: `ServerConnection` is not observable.
     @State private var pairingRevision = 0
@@ -57,6 +59,11 @@ public struct SettingsView: View {
                         Section {
                             ForEach(rows) { row in
                                 NavigationLink(value: row.page) { label(for: row) }
+                            }
+                            if group == .general {
+                                Toggle(isOn: $hapticFeedback) {
+                                    Label("ios:settings.hapticFeedback", systemImage: "waveform")
+                                }
                             }
                         } header: {
                             Text(group.title)

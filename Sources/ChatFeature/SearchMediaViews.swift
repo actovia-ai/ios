@@ -104,6 +104,8 @@ struct SearchThumbnail: View {
     /// False where a tap does something else (a video card opens its page): a thumbnail outside the trusted set then
     /// stays a plain tile, never offering a load it cannot give.
     var offersTapToLoad = true
+    /// The existing thumbnail load can supply dimensions when search metadata is absent.
+    var onDimensions: ((CGSize) -> Void)?
     let open: () -> Void
 
     private enum Phase: Equatable {
@@ -142,6 +144,9 @@ struct SearchThumbnail: View {
         .accessibilityAddTraits(.isImage)
         .accessibilityHint(hint)
         .task(id: LoadKey(url: url, requested: requested)) { await load() }
+        .onChange(of: onDimensions == nil ? nil : shown?.size, initial: true) { _, size in
+            if let size { onDimensions?(size) }
+        }
     }
 
     private var tile: some View {

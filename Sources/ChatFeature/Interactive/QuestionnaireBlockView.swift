@@ -1,3 +1,4 @@
+import OdyKit
 import SwiftUI
 
 /// A reply's questionnaire (`actovia-ask`) as a card in the answer: its title, the questions numbered, each choice a
@@ -52,8 +53,8 @@ struct QuestionnaireBlockView: View {
         .padding(CardStyle.inset)
         .modifier(CardSurface())
         .animation(reduceMotion ? nil : .smooth, value: answered != nil)
-        .sensoryFeedback(.selection, trigger: selections)
-        .sensoryFeedback(.success, trigger: sent)
+        .actoviaFeedback(.selection, trigger: selections)
+        .actoviaFeedback(.success, trigger: sent)
     }
 
     private func questionView(_ question: Question, number: Int, frozen: InteractiveAnswer.Picks?) -> some View {

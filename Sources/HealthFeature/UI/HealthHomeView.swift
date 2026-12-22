@@ -150,9 +150,9 @@ struct HealthHomeView: View {
         }
         // Spec §5 haptics: crossing the pull threshold, a refresh done, the goal celebrated. Remember's is the
         // bindle's own, when it bounces.
-        .sensoryFeedback(.impact(weight: .light), trigger: pull > Self.pullThreshold) { _, crossed in crossed }
-        .sensoryFeedback(.success, trigger: refreshes)
-        .sensoryFeedback(.success, trigger: confetti)
+        .actoviaFeedback(.impact(weight: .light), trigger: pull > Self.pullThreshold) { _, crossed in crossed }
+        .actoviaFeedback(.success, trigger: refreshes)
+        .actoviaFeedback(.success, trigger: confetti)
         // Before `coordinateSpace`, so the overlay is inside the space the frames were read in; it reads its own origin
         // there and draws from it, wherever the safe area put it.
         .overlay {

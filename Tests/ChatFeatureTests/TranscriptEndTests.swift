@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 import Testing
 
 @testable import ChatFeature
@@ -33,6 +34,33 @@ struct TranscriptEndTests {
 
     @Test func pastTheEndInABounceIsAtTheEnd() {
         #expect(TranscriptEnd.isAtEnd(distance: distance(offset: 1560)))
+    }
+
+    @Test("a stale lazy-layout offset must be corrected, but a short transcript stays at the top")
+    func overscrollCorrection() {
+        let stale = ScrollGeometry(
+            contentOffset: CGPoint(x: 0, y: 2_000),
+            contentSize: CGSize(width: 390, height: 1_500),
+            contentInsets: EdgeInsets(), containerSize: CGSize(width: 390, height: 760))
+        #expect(TranscriptEnd.isPastEnd(stale))
+        let short = ScrollGeometry(
+            contentOffset: .zero, contentSize: CGSize(width: 390, height: 100),
+            contentInsets: EdgeInsets(), containerSize: CGSize(width: 390, height: 760))
+        #expect(!TranscriptEnd.isPastEnd(short))
+    }
+
+    @Test("content growth produces a follow correction only while the end is displaced")
+    func streamedContentGrowth() {
+        func geometry(height: CGFloat, offset: CGFloat) -> ScrollGeometry {
+            ScrollGeometry(
+                contentOffset: CGPoint(x: 0, y: offset),
+                contentSize: CGSize(width: 390, height: height),
+                contentInsets: EdgeInsets(), containerSize: CGSize(width: 390, height: 760))
+        }
+        #expect(TranscriptEnd.followCorrectionHeight(geometry(height: 2_000, offset: 1_240)) == 0)
+        #expect(TranscriptEnd.followCorrectionHeight(geometry(height: 2_080, offset: 1_240)) == 2_080)
+        #expect(TranscriptEnd.followCorrectionHeight(geometry(height: 2_160, offset: 1_240)) == 2_160)
+        #expect(TranscriptEnd.followCorrectionHeight(geometry(height: 2_160, offset: 1_400)) == 0)
     }
 
     /// Measured in the Simulator at the end of the message gallery (iPhone, composer bar up): `visibleRect` is the

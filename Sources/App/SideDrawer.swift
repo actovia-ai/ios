@@ -160,7 +160,7 @@ struct SideDrawer<Sidebar: View, Content: View>: View {
         // is the feedback; not when it snaps back to where it already was, which is nothing
         // happening; and not on the toolbar button or the scrim, because system buttons are silent.
         // Whether it fires at all is the phone's business, and the drawer reads the same without it.
-        .sensoryFeedback(.impact(weight: .light), trigger: releases)
+        .actoviaFeedback(.impact(weight: .light), trigger: releases)
         .ignoresSafeArea(.container)
         .onChange(of: isOpen) { _, nowOpen in
             if nowOpen { dismissKeyboard() }

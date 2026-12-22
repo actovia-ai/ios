@@ -276,6 +276,85 @@ struct ChatDetailViewModelTests {
         }
     }
 
+    @Test("a new streaming answer remains visible after long history opens and send starts")
+    func sendAfterLongHistoryStaysVisible() async throws {
+        let rows = (0..<24).flatMap { index -> [[String: Any]] in
+            [
+                ["id": "u\(index)", "chatId": "c1", "role": "user", "content": "Question \(index)",
+                    "createdAt": "2026-09-18T12:00:00.000Z"],
+                ["id": "old\(index)", "chatId": "c1", "role": "assistant",
+                    "content": [["type": "text", "text": String(repeating: "Earlier response. ", count: 35)]],
+                    "stopReason": "stop", "createdAt": "2026-09-18T12:00:05.000Z"]
+            ]
+        }
+        let history = String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self)
+        let recorder = RequestRecorder()
+        let reply = partialReply.replacingOccurrences(of: "a2", with: "new-answer")
+            .replacingOccurrences(of: "Hel", with: #"Hel\n\nMore streaming"#)
+        serve(history: history, reply: reply, holdReplyOpen: true, recorder: recorder)
+        let harness = Harness()
+        let host = UIHostingController(rootView: ChatDetailView(
+            chatId: "c1", apiClient: harness.apiClient, streamManager: harness.manager, serverConfig: harness.config,
+            initialMessage: "Follow up"))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 760))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; harness.session.invalidateAndCancel() }
+
+        func containsVisibleReply(_ root: UIView) -> Bool {
+            if let text = root as? UITextView, text.text == "Hel",
+                window.bounds.intersects(text.convert(text.bounds, to: window)) {
+                return true
+            }
+            return root.subviews.contains(where: containsVisibleReply)
+        }
+
+        try await waitUntil("the streaming reply in the viewport", timeout: .seconds(8)) {
+            window.layoutIfNeeded()
+            return recorder.lines.contains("POST /api/v1/chat") && containsVisibleReply(host.view)
+        }
+    }
+
+    @Test("settled assistant Markdown allows native selection of a Chinese word")
+    func partialAssistantTextSelection() async throws {
+        let phrase = "北京是一座城市，欢迎来访。"
+        serve(history: historyRowsJSON.replacingOccurrences(of: "hello", with: phrase), recorder: RequestRecorder())
+        let harness = Harness()
+        let host = UIHostingController(rootView: ChatDetailView(
+            chatId: "c1", apiClient: harness.apiClient, streamManager: harness.manager, serverConfig: harness.config))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 760))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func findText(_ view: UIView) -> UITextView? {
+            if let text = view as? UITextView, text.text == phrase { return text }
+            return view.subviews.lazy.compactMap { findText($0) }.first
+        }
+        try await waitUntil("native selectable text") {
+            window.layoutIfNeeded()
+            return findText(host.view) != nil
+        }
+        let text = try #require(findText(host.view))
+        #expect(text.isSelectable)
+        #expect(!text.isEditable)
+        text.selectedRange = NSRange(location: 0, length: 2)
+        let selection = try #require(text.selectedTextRange)
+        #expect(text.text(in: selection) == "北京")
+        // A context menu attached to the entire answer steals a child's long
+        // press and snapshots the whole reply rather than selecting a word.
+        var ancestor = text.superview
+        while let view = ancestor, view !== window {
+            let point = text.convert(CGPoint(x: text.bounds.midX, y: text.bounds.midY), to: view)
+            for case let menu as UIContextMenuInteraction in view.interactions {
+                // SwiftUI installs one interaction on its hosting view even
+                // for sibling user bubbles. It must decline the answer's text.
+                #expect(menu.delegate?.contextMenuInteraction(menu, configurationForMenuAtLocation: point) == nil,
+                    "Unexpected whole-message menu on \(type(of: view))")
+            }
+            ancestor = view.superview
+        }
+    }
+
     @Test("a chat with no server record yet loads as an empty transcript, not an error")
     func aNewChatLoadsAsEmpty() async throws {
         serve(history: "[]", recorder: RequestRecorder())
@@ -324,7 +403,7 @@ struct ChatDetailViewModelTests {
         await vm.sendMessage()
 
         let body = try recorder.onlyJSONBody(forPOST: "/api/v1/chat")
-        #expect(Set(body.keys) == ["id", "message", "advancedTools", "protocol", "interactiveUI", "interactiveUIIcons", "interactiveUIChartSeries", "interactiveUIComposition", "interactiveUILayers", "interactiveUIData", "followUps"])
+        #expect(Set(body.keys) == ["id", "message", "advancedTools", "protocol", "interactiveUI", "interactiveUIIcons", "interactiveUIChartSeries", "interactiveUIComposition", "interactiveUILayers", "interactiveUIData", "interactiveUIFunctions", "followUps"])
         #expect(body["interactiveUI"] as? Int == 3)
         #expect(body["interactiveUIIcons"] as? Bool == true)
         #expect(body["followUps"] as? Bool == true)

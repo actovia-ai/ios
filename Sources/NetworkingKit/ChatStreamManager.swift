@@ -335,6 +335,7 @@ public actor ChatStreamManager {
             let interactiveUIComposition: Bool?
             let interactiveUILayers: Bool?
             let interactiveUIData: Bool?
+            let interactiveUIFunctions: Bool?
             let followUps: Bool?
         }
         request.httpBody = try? JSONEncoder().encode(
@@ -347,6 +348,7 @@ public actor ChatStreamManager {
                 interactiveUIComposition: options.deepResearch ? nil : true,
                 interactiveUILayers: options.deepResearch ? nil : true,
                 interactiveUIData: options.deepResearch ? nil : true,
+                interactiveUIFunctions: options.deepResearch ? nil : true,
                 followUps: options.deepResearch ? nil : true))
         return request
     }

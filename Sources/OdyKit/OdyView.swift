@@ -84,7 +84,7 @@ public struct OdyView: View {
             figure
                 .contentShape(Rectangle())
                 .onTapGesture(perform: poke)
-                .sensoryFeedback(.impact(flexibility: .soft), trigger: pokes)
+                .actoviaFeedback(.impact(flexibility: .soft), trigger: pokes)
         } else {
             figure
         }

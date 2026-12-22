@@ -1,3 +1,4 @@
+import OdyKit
 import Models
 import SwiftUI
 
@@ -189,15 +190,15 @@ struct MemoryChangeRow: View {
         if before.key != after.key { fieldChange(before.key, after.key) }
         if before.summary != after.summary { fieldChange(before.summary, after.summary) }
         ForEach(before.details.filter { !after.details.contains($0) }, id: \.self) { detail in
-            Text(verbatim: "− \(detail)")
+            Text(verbatim: "− \(MemoryDetailText.display(detail))")
                 .strikethrough()
                 .foregroundStyle(.tertiary)
-                .accessibilityLabel(Text(verbatim: MemoryChangeText.removed(detail)))
+                .accessibilityLabel(Text(verbatim: MemoryChangeText.removed(MemoryDetailText.display(detail))))
         }
         ForEach(after.details.filter { !before.details.contains($0) }, id: \.self) { detail in
-            Text(verbatim: "+ \(detail)")
+            Text(verbatim: "+ \(MemoryDetailText.display(detail))")
                 .foregroundStyle(.primary)
-                .accessibilityLabel(Text(verbatim: MemoryChangeText.added(detail)))
+                .accessibilityLabel(Text(verbatim: MemoryChangeText.added(MemoryDetailText.display(detail))))
         }
     }
 
@@ -222,7 +223,7 @@ struct MemorySnapshotLines: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if !snapshot.summary.isEmpty { Text(verbatim: snapshot.summary) }
-            ForEach(snapshot.details, id: \.self) { Text(verbatim: "• \($0)") }
+            ForEach(snapshot.details, id: \.self) { Text(verbatim: "• \(MemoryDetailText.display($0))") }
         }
         .strikethrough(removed)
         .opacity(removed ? 0.7 : 1)
@@ -293,7 +294,7 @@ struct UsedMemoriesLine: View {
                     open = false
                 }
             }
-            .sensoryFeedback(.impact(weight: .light), trigger: fixes)
+            .actoviaFeedback(.impact(weight: .light), trigger: fixes)
         }
     }
 
@@ -416,7 +417,7 @@ struct UsedMemoryRow: View {
             if let current = state.current {
                 VStack(alignment: .leading, spacing: 2) {
                     if !current.summary.isEmpty { Text(verbatim: current.summary) }
-                    ForEach(current.details, id: \.self) { Text(verbatim: "• \($0)") }
+                    ForEach(current.details, id: \.self) { Text(verbatim: "• \(MemoryDetailText.display($0))") }
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)

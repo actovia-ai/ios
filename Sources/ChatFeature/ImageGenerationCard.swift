@@ -1,3 +1,4 @@
+import OdyKit
 import Models
 import SwiftUI
 import UIKit
@@ -138,7 +139,9 @@ struct GeneratedImageFrame: View {
         let current = self.status
         VStack(alignment: .leading, spacing: 8) {
             canvas(current)
-            statusLine(current)
+            if current != .complete {
+                statusLine(current)
+            }
         }
         .task(id: LoadKey(source: frame.source, complete: model.status == .complete, attempt: attempt)) {
             await fetch()
@@ -235,12 +238,6 @@ struct GeneratedImageFrame: View {
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(status == .error ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
-            if !model.prompt.isEmpty {
-                Text(ImageGenerationText.quotedPrompt(model.prompt))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -267,9 +264,7 @@ struct GeneratedImageFrame: View {
             return alt.map { Text(verbatim: $0) } ?? Text("chat:imageGeneration.generatedImageAlt")
         }
         let text = ImageGenerationText.status(status)
-        return Text(
-            verbatim: model.prompt.isEmpty
-                ? text : ImageGenerationText.labelWithPrompt(status: text, prompt: model.prompt))
+        return Text(verbatim: text)
     }
 
     private func fetch() async {
@@ -443,6 +438,7 @@ struct ImageViewer: View {
             }
             // The system dots are white, and all but lost on the light background; these follow the colour scheme.
             .tabViewStyle(.page(indexDisplayMode: .never))
+            .actoviaFeedback(.selection, trigger: selection)
             .overlay(alignment: .bottom) {
                 if pages.count > 1 {
                     ImageViewerPageIndicator(ids: pages.map(\.id), selection: selection)

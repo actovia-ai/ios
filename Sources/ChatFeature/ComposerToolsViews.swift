@@ -1,3 +1,4 @@
+import OdyKit
 import AVFoundation
 import MarkdownKit
 import Models
@@ -127,7 +128,7 @@ public struct ComposerToolsButton: View {
             Text("ios:chat.composer.cameraDeniedMessage")
         }
         // One tick per choice the user changes, from the menu or a pill's ✕ — not when a refresh drops the level to off.
-        .sensoryFeedback(.selection, trigger: tools?.userChangeCount)
+        .actoviaFeedback(.selection, trigger: tools?.userChangeCount)
     }
 
     private var isActive: Bool { tools?.isActive == true }

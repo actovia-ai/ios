@@ -119,6 +119,7 @@ enum ToolPresentation {
         case "weather": "cloud.sun"
         case "map_itinerary": "map"
         case "update_memory": "brain"
+        case "image_generation": "photo"
         default: "wrench.and.screwdriver"
         }
     }
@@ -187,6 +188,13 @@ enum ToolPresentation {
     }
 
     static func callText(_ call: AssistantTurn.ToolCallStep) -> String {
+        if call.name == "image_generation" {
+            switch call.status {
+            case .succeeded: return ImageGenerationText.status(call.hasGeneratedImage ? .complete : .unavailable)
+            case .failed: return ImageGenerationText.status(.error)
+            case .pending: break
+            }
+        }
         let name = displayName(call.name)
         let argument = call.argumentSummary ?? call.itinerary.map(itineraryText)
         guard let argument else { return name }

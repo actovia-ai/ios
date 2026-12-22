@@ -1,3 +1,4 @@
+import OdyKit
 import MapKit
 import Models
 import SwiftUI
@@ -325,7 +326,7 @@ struct MapDayPicker: View {
                 withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) { proxy.scrollTo(day, anchor: .center) }
             }
         }
-        .sensoryFeedback(.selection, trigger: selection)
+        .actoviaFeedback(.selection, trigger: selection)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("chat:mapItineraryCard.tabsAriaLabel"))
     }
@@ -721,7 +722,7 @@ struct MapItineraryFullView: View {
         .task {
             if shows3D && !tourPlaying { position = overviewPosition() }
         }
-        .sensoryFeedback(.success, trigger: copyCount)
+        .actoviaFeedback(.success, trigger: copyCount)
         // The stops sheet over the map adds no title of its own: the trip is what is on screen.
         .screenTitle(ScreenTitles.join(model.title ?? ToolPresentation.displayName("map_itinerary"), enclosingTitle))
     }

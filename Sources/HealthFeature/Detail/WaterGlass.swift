@@ -104,8 +104,8 @@ struct WaterGlassView: View {
         }
         .buttonStyle(.plain)
         .aspectRatio(34.0 / 54.0, contentMode: .fit)
-        .sensoryFeedback(.impact(weight: .light), trigger: logs)
-        .sensoryFeedback(.success, trigger: goalHits)
+        .actoviaFeedback(.impact(weight: .light), trigger: logs)
+        .actoviaFeedback(.success, trigger: goalHits)
         .onChange(of: cups) { old, _ in
             // Rise from wherever the surface is now, not from the old target, so quick taps don't jump.
             let now = Date()

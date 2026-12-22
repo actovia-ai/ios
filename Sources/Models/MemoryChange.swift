@@ -7,14 +7,16 @@ public struct MemorySnapshot: JSONValueDecodable {
     public let key: String
     public let summary: String
     public let details: [String]
+    public let detailEvidence: [MemoryDetailEvidence]
     public let isActive: Bool
     public let references: [MemoryReference]
 
-    public init(section: String, key: String, summary: String, details: [String], isActive: Bool = true, references: [MemoryReference] = []) {
+    public init(section: String, key: String, summary: String, details: [String], isActive: Bool = true, references: [MemoryReference] = [], detailEvidence: [MemoryDetailEvidence] = []) {
         self.section = section
         self.key = key
         self.summary = summary
         self.details = details
+        self.detailEvidence = detailEvidence
         self.isActive = isActive
         self.references = references
     }
@@ -24,19 +26,47 @@ public struct MemorySnapshot: JSONValueDecodable {
         self.init(
             section: fields.string("section") ?? MemorySection.topic.rawValue, key: key,
             summary: fields.string("summary") ?? "", details: fields.strings("details"),
-            isActive: fields.bool("isActive") ?? true, references: fields.list("references"))
+            isActive: fields.bool("isActive") ?? true, references: fields.list("references"),
+            detailEvidence: fields.list("detailEvidence"))
     }
 
     /// An entry as it reads now, in the shape a change's `after` is compared with (the desktop's `snapshotOf`).
     public init(entry: MemoryEntry) {
         self.init(
             section: entry.section, key: entry.key, summary: entry.summary, details: entry.details,
-            isActive: entry.isActive, references: entry.references)
+            isActive: entry.isActive, references: entry.references, detailEvidence: entry.detailEvidence)
     }
+
+    private var normalizedEvidence: [MemoryDetailEvidence] {
+        details.enumerated().compactMap { index, detail in
+            detailEvidence.first { $0.detailIndex == index } ?? MemoryDetailText.evidence(detail, at: index)
+        }
+    }
+
+    /// Legacy snapshots may predate evidence recovered from their source links.
+    public func matches(_ expected: Self) -> Bool {
+        if self == expected { return true }
+        guard expected.detailEvidence.isEmpty else { return false }
+        let expectedEvidence = expected.normalizedEvidence
+        let retained = normalizedEvidence.filter { evidence in
+            evidence.reportedAt == nil || expectedEvidence.contains { $0.detailIndex == evidence.detailIndex }
+        }
+        return section == expected.section && key == expected.key && summary == expected.summary
+            && details.map(MemoryDetailText.display) == expected.details.map(MemoryDetailText.display)
+            && retained == expectedEvidence && isActive == expected.isActive && references == expected.references
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.section == rhs.section && lhs.key == rhs.key && lhs.summary == rhs.summary
+            && lhs.details.map(MemoryDetailText.display) == rhs.details.map(MemoryDetailText.display)
+            && lhs.normalizedEvidence == rhs.normalizedEvidence
+            && lhs.isActive == rhs.isActive && lhs.references == rhs.references
+    }
+
 }
 
 extension MemorySnapshot: Encodable {
-    private enum CodingKeys: String, CodingKey { case section, key, summary, details, isActive, references }
+    private enum CodingKeys: String, CodingKey { case section, key, summary, details, detailEvidence, isActive, references }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -44,6 +74,7 @@ extension MemorySnapshot: Encodable {
         try container.encode(key, forKey: .key)
         try container.encode(summary, forKey: .summary)
         try container.encode(details, forKey: .details)
+        if !detailEvidence.isEmpty { try container.encode(detailEvidence, forKey: .detailEvidence) }
         try container.encode(isActive, forKey: .isActive)
         if !references.isEmpty { try container.encode(references, forKey: .references) }
     }

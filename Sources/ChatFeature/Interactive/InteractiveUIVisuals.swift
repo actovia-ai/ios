@@ -167,7 +167,6 @@ struct InteractiveUIDiagram: View {
     let node: InteractiveUINode
 
     @Environment(\.toneInk) private var ink
-    @State private var expanded = false
 
     private var width: Double { node.number("width") }
     private var height: Double { node.number("height") }
@@ -177,43 +176,18 @@ struct InteractiveUIDiagram: View {
         let summary = node.children.flatMap { [$0.text("text"), $0.text("detail")] }
             .filter { !$0.isEmpty }.joined(separator: ", ")
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 8) {
+            if !label.isEmpty {
                 Text(verbatim: label)
                     .font(.subheadline.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                Button {
-                    expanded = true
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.caption.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("ios:chat.interactiveUI.expandDiagram")
             }
             drawing
                 .aspectRatio(width / height, contentMode: .fit)
+                .frame(maxWidth: min(width, 560))
+                .frame(maxWidth: .infinity)
                 .accessibilityLabel(Text(verbatim: summary))
         }
-        .sheet(isPresented: $expanded) {
-            NavigationStack {
-                ScrollView([.vertical, .horizontal]) {
-                    drawing
-                        .frame(width: max(width, 360), height: max(width, 360) * height / width)
-                        .padding()
-                        .accessibilityLabel(Text(verbatim: summary))
-                }
-                .navigationTitle(Text(verbatim: label))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("ios:chat.interactiveUI.done", systemImage: "checkmark") { expanded = false }
-                    }
-                }
-            }
-        }
+
     }
 
     private var drawing: some View {
@@ -249,7 +223,7 @@ struct InteractiveUIDiagram: View {
             let path = RoundedRectangle(cornerRadius: min(radius, width / 2, height / 2)).path(in: box)
             let stroke = interactiveUIColor(child.text("stroke"), accent: ink, fallback: color)
             if child.text("fill") != "none" {
-                let strength = child.text("fill") == "solid" ? 1.0 : 0.15
+                let strength = child.text("fill") == "solid" ? 1.0 : 0.08
                 context.fill(path, with: .color(color.opacity(strength * opacity)))
             }
             context.stroke(path, with: .color(stroke.opacity(0.75 * opacity)), style: StrokeStyle(lineWidth: 1, dash: child.text("dash") == "dashed" ? [4, 3] : []))

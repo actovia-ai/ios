@@ -76,8 +76,8 @@ struct TrendsView: View {
         .navigationTitle(Text("ios:health.calendar.title"))
         .navigationBarTitleDisplayMode(.inline)
         .screenTitle(ScreenTitles.join(enclosingTitle, trends.title))
-        .sensoryFeedback(.selection, trigger: trends.period)
-        .sensoryFeedback(.success, trigger: reportsWritten)
+        .actoviaFeedback(.selection, trigger: trends.period)
+        .actoviaFeedback(.success, trigger: reportsWritten)
         .task(id: trends.period) { await trends.load() }
         .sheet(item: $presented) { p in
             DaySheet(

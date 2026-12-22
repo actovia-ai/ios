@@ -155,7 +155,7 @@ struct AppShell: View {
         // The workspace actually changing, once (apple-design §13): `workspace` only changes when
         // a row not already selected is tapped, so re-tapping the active row fires nothing. And
         // today .chat and .health are selectable (AppWorkspace.isAvailable).
-        .sensoryFeedback(.selection, trigger: workspace)
+        .actoviaFeedback(.selection, trigger: workspace)
         // What is on screen: a screenshot is titled after it (the share sheet's header, and the file's name when it
         // reaches a computer). Settings, and a chat's sheets, are inside it and win while they are up.
         .screenTitle(sceneTitle)

@@ -42,6 +42,9 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
         public let name: String
         public let argumentSummary: String?
         public let codeArgument: String?
+        public let imagePrompt: String?
+        /// Whether a completed image call named a saved image the phone can fetch.
+        public internal(set) var hasGeneratedImage: Bool
         public let itinerary: ItineraryScale?
         public internal(set) var status: Status
         public internal(set) var errorText: String?
@@ -55,6 +58,7 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
 
         public init(
             id: String, name: String, argumentSummary: String? = nil, codeArgument: String? = nil,
+            imagePrompt: String? = nil, hasGeneratedImage: Bool = false,
             itinerary: ItineraryScale? = nil, status: Status = .succeeded, errorText: String? = nil,
             results: [CitationSource] = [], historyResults: [ChatHistorySource]? = nil
         ) {
@@ -62,6 +66,8 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
             self.name = name
             self.argumentSummary = argumentSummary
             self.codeArgument = codeArgument
+            self.imagePrompt = imagePrompt
+            self.hasGeneratedImage = hasGeneratedImage
             self.itinerary = itinerary
             self.status = status
             self.errorText = errorText
@@ -102,9 +108,9 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
                     continue
                 }
                 if case .text(let last)? = out.last {
-                    out[out.count - 1] = .text(TextBlock(id: last.id, text: last.text + TextBlock.separator + next.text))
+                    out[out.count - 1] = .text(TextBlock(id: last.id, text: last.text + TextBlock.separator + next.text, compiledInteractiveUI: last.compiledInteractiveUI + next.compiledInteractiveUI))
                 } else {
-                    out.append(.text(TextBlock(id: "text:\(texts)", text: next.text)))
+                    out.append(.text(TextBlock(id: "text:\(texts)", text: next.text, compiledInteractiveUI: next.compiledInteractiveUI)))
                     texts += 1
                 }
             }
@@ -117,6 +123,13 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
 
         public let id: String
         public let text: String
+        let compiledInteractiveUI: [JSONValue]
+
+        init(id: String, text: String, compiledInteractiveUI: [JSONValue] = []) {
+            self.id = id
+            self.text = text
+            self.compiledInteractiveUI = compiledInteractiveUI
+        }
     }
 
     /// A `web_search`'s pictures and videos, where the search was made in the run (the desktop's `media` block,
@@ -182,7 +195,7 @@ public struct AssistantTurn: Equatable, Sendable, Identifiable {
             let split = FollowUp.split(last.text)
             followUps = split.actions
             if split.body.isEmpty { blocks.removeLast() }
-            else { blocks[blocks.count - 1] = .text(TextBlock(id: last.id, text: split.body)) }
+            else { blocks[blocks.count - 1] = .text(TextBlock(id: last.id, text: split.body, compiledInteractiveUI: last.compiledInteractiveUI)) }
         }
         let body = blocks.compactMap { if case .text(let text) = $0 { text.text } else { nil } }
             .joined(separator: TextBlock.separator)

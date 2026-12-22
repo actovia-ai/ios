@@ -141,6 +141,22 @@ struct ImageGenerationPendingTests {
         #expect(done.content.imageGeneration?.frames.first?.source == .media(path: "/api/v1/media/\(chatId)/\(mediaId)"))
     }
 
+    @Test("the complete image prompt remains in the timeline while the image stays in the answer")
+    func promptInTimeline() throws {
+        let details = #"{"images":[{"mediaId":"\#(mediaId)","chatId":"\#(chatId)","mimeType":"image/png"}]}"#
+        var cache = RunGrouper.Cache()
+        let segments = RunGrouper.group([user, call("a1", "k1", "Full lighthouse prompt"), result("t1", "k1", details: details)], cache: &cache)
+        guard case .assistantTurn(let turn)? = segments.last,
+            case .toolCall(let step)? = turn.steps.first else {
+            Issue.record("no image tool step")
+            return
+        }
+        #expect(step.imagePrompt == "Full lighthouse prompt")
+        #expect(step.hasGeneratedImage)
+        #expect(ToolPresentation.callText(step) == ImageGenerationText.status(.complete))
+        #expect(TranscriptRules.toolCards(turn, isStreaming: false).count == 1)
+    }
+
     @Test("a failed call is an error card with the tool's message; exactly one card per call")
     func failed() throws {
         let cards = imageCards([

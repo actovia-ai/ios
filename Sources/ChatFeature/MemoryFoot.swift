@@ -104,7 +104,9 @@ enum MemoryStripRules {
     /// The entry still reads exactly as the change left it; a missing entry matches only a delete. The same test the
     /// computer's undo applies.
     static func stillAsLeft(_ change: MemoryChange, in entries: [MemoryEntry]) -> Bool {
-        entries.first { $0.id == change.id }.map(MemorySnapshot.init(entry:)) == change.after
+        let current = entries.first { $0.id == change.id }.map(MemorySnapshot.init(entry:))
+        if let current, let expected = change.after { return current.matches(expected) }
+        return current == nil && change.after == nil
     }
 
     /// Each entry's title once, in the order the run touched them.

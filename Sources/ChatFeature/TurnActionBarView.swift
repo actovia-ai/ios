@@ -1,3 +1,4 @@
+import OdyKit
 import SwiftUI
 import UIKit
 
@@ -49,7 +50,7 @@ struct TurnActionBarView: View, Equatable {
         // and sit close under it instead of a full target away.
         .padding(.vertical, -BarTarget.reach.height)
         .padding(.leading, -BarTarget.reach.width)
-        .sensoryFeedback(.success, trigger: copyCount)
+        .actoviaFeedback(.success, trigger: copyCount)
         .task(id: copyCount) {
             guard copyCount > 0 else { return }
             // A newer copy cancels this wait; its own task resets the glyph, not this one.
@@ -185,7 +186,7 @@ private struct ReadAloudButton: View {
             .modifier(BarTarget())
         }
         .buttonStyle(.plain)
-        .sensoryFeedback(trigger: phase) { old, new in
+        .actoviaFeedback(trigger: phase) { old, new in
             old != .playing && new == .playing ? .start : nil
         }
     }

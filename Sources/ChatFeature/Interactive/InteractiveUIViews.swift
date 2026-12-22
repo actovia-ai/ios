@@ -9,6 +9,7 @@ struct InteractiveUINodes: View {
     let citations: InteractiveUICitations
     var spacing: CGFloat = 10
     var captionedMedia = false
+    var streaming = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) { children }
@@ -25,6 +26,7 @@ struct InteractiveUINodes: View {
             IdentifiedNode(id: node.key ?? "\(node.type.rawValue)-\(index)", node: node)
         }) { entry in
             AnyView(item(entry.node, thumbnailOnly: captionedMedia)
+                .modifier(InteractiveStreamEntrance(streaming: streaming))
                 .frame(maxWidth: captionedMedia && entry.node.type == .stack ? .infinity : nil, alignment: .leading)
                 .layoutPriority(captionedMedia && entry.node.type == .stack ? 1 : 0))
         }
@@ -43,9 +45,12 @@ struct InteractiveUINodes: View {
             && node.children.contains { child in
                 child.type == .stack && child.children.contains { $0.type == .heading || $0.type == .text }
             }
+        let iconRow = node.type == .row && node.children.count == 2
+            && node.children.contains { $0.type == .icon }
+            && node.children.contains { $0.type == .text || $0.type == .heading || $0.type == .stack }
         let nested = InteractiveUINodes(
             nodes: node.children, values: values, media: media, citations: citations,
-            spacing: gap(node), captionedMedia: mediaRow)
+            spacing: gap(node), captionedMedia: mediaRow, streaming: streaming)
         switch node.type {
         case .card:
             VStack(alignment: .leading, spacing: 12) {
@@ -60,9 +65,19 @@ struct InteractiveUINodes: View {
         case .row:
             if dynamicType.isAccessibilitySize {
                 nested
-            } else if mediaRow {
-                HStack(alignment: .center, spacing: gap(node)) {
-                    nested.children
+            } else if mediaRow || iconRow {
+                HStack(alignment: mediaRow ? .center : .top, spacing: gap(node)) {
+                    if iconRow {
+                        ForEach(Array(node.children.enumerated()), id: \.offset) { _, child in
+                            if child.type == .icon {
+                                AnyView(item(child)).fixedSize()
+                            } else {
+                                AnyView(item(child)).frame(maxWidth: .infinity, alignment: .leading).layoutPriority(1)
+                            }
+                        }
+                    } else {
+                        nested.children
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
@@ -136,7 +151,7 @@ struct InteractiveUINodes: View {
             InteractiveUIDiagram(node: node)
         case .media:
             if let item = media.byRef[node.text("ref")] {
-                InteractiveUIMedia(item: item, node: node, thumbnailOnly: thumbnailOnly)
+                InteractiveUIMedia(item: item, node: node, thumbnailOnly: thumbnailOnly, pictures: media.pictures)
             }
         case .question, .option, .series, .point, .rect, .line, .circle, .path, .label, .layer, .badge, .choice, .data, .list:
             EmptyView()
@@ -151,6 +166,25 @@ struct InteractiveUINodes: View {
         }
     }
 
+}
+
+/// Only insertion fades. Updating a stable streamed node does not restart its
+/// entrance, and opacity has no effect on the transcript's layout or height.
+private struct InteractiveStreamEntrance: ViewModifier {
+    let streaming: Bool
+    @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(streaming && !reduceMotion && !appeared ? 0.35 : 1)
+            .onAppear {
+                guard !appeared else { return }
+                withAnimation(streaming && !reduceMotion ? .easeOut(duration: 0.18) : nil) {
+                    appeared = true
+                }
+            }
+    }
 }
 
 private struct InteractiveUIChoiceControl: View {
@@ -214,24 +248,21 @@ private struct InteractiveUIProgress: View {
 private struct InteractiveUIIcon: View {
     let node: InteractiveUINode
     @Environment(\.toneInk) private var ink
+    @ScaledMetric(relativeTo: .body) private var baseSize: CGFloat = 20
 
     var body: some View {
-        if let symbol = Self.symbols[node.text("name")] {
-            let label = node.text("label")
-            Image(systemName: symbol)
-                .font(size)
-                .foregroundStyle(color)
-                .fixedSize()
-                .accessibilityLabel(Text(verbatim: label))
-                .accessibilityHidden(label.isEmpty)
-        }
+        let label = node.text("label")
+        InteractiveHugeiconView(name: node.text("name"), size: size, color: color)
+            .fixedSize()
+            .accessibilityLabel(Text(verbatim: label))
+            .accessibilityHidden(label.isEmpty)
     }
 
-    private var size: Font {
+    private var size: CGFloat {
         switch node.text("size") {
-        case "small": .subheadline
-        case "large": .title2
-        default: .body
+        case "small": baseSize * 0.8
+        case "large": baseSize * 1.4
+        default: baseSize
         }
     }
 
@@ -239,16 +270,6 @@ private struct InteractiveUIIcon: View {
         let tone = node.text("tone")
         return tone == "neutral" ? .primary : interactiveUIColor(tone, accent: ink, fallback: .primary)
     }
-
-    private static let symbols: [String: String] = [
-        "plane": "airplane", "train": "tram.fill", "hotel": "bed.double", "map-pin": "mappin",
-        "calendar": "calendar", "clock": "clock", "globe": "globe", "check": "checkmark.circle",
-        "alert": "exclamationmark.triangle", "info": "info.circle", "arrow-left": "arrow.left",
-        "arrow-right": "arrow.right", "external-link": "arrow.up.right", "download": "arrow.down.to.line",
-        "link": "link", "mail": "envelope", "database": "cylinder", "chart": "chart.bar",
-        "code": "chevron.left.forwardslash.chevron.right", "book": "book", "wallet": "wallet.pass",
-        "user": "person"
-    ]
 }
 
 private struct InteractiveUIMetric: View {

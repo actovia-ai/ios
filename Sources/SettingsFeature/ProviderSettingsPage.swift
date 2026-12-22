@@ -1,3 +1,4 @@
+import OdyKit
 import Models
 import SwiftUI
 
@@ -62,7 +63,7 @@ struct ProviderSettingsPage: View {
                         fetchLabel
                     }
                     .disabled(!viewModel.canFetchModels || viewModel.isLoadingModels)
-                    .sensoryFeedback(.success, trigger: viewModel.refreshedModelCount) { _, new in new != nil }
+                    .actoviaFeedback(.success, trigger: viewModel.refreshedModelCount) { _, new in new != nil }
                 }
             } header: {
                 Text("settings:providers.model.label")

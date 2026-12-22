@@ -1,3 +1,4 @@
+import OdyKit
 import MarkdownKit
 import SwiftUI
 
@@ -41,7 +42,7 @@ struct ConfirmationBlockView: View {
         .padding(CardStyle.inset)
         .modifier(CardSurface())
         .animation(reduceMotion ? nil : .smooth, value: answered != nil)
-        .sensoryFeedback(.success, trigger: sent)
+        .actoviaFeedback(.success, trigger: sent)
     }
 
     private var buttons: some View {

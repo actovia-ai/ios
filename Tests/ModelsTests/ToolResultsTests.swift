@@ -290,6 +290,20 @@ struct MemoryChangeTests {
         #expect(MemorySnapshot(entry: entry) == MemorySnapshot(section: "topic", key: "K", summary: "s", details: ["d"], isActive: false))
     }
 
+    @Test("a migrated source timestamp preserves legacy undo and round-trips in new snapshots")
+    func migratedMemoryEvidence() throws {
+        let old = try #require(MemorySnapshot(json: json(
+            #"{"key":"Trip","section":"topic","details":["Earlier trip"],"references":[{"chatId":"c","messageId":"m","detailIndex":0}]}"#)))
+        let current = try #require(MemorySnapshot(json: json(
+            #"{"key":"Trip","section":"topic","details":["Earlier trip"],"references":[{"chatId":"c","messageId":"m","detailIndex":0}],"detailEvidence":[{"detailIndex":0,"role":"user","reportedAt":"2026-12-22T18:20:00.000Z"}]}"#)))
+        #expect(current.matches(old))
+        #expect(current.detailEvidence.first?.reportedAt == "2026-12-22T18:20:00.000Z")
+        let decoded = try JSONDecoder().decode(MemorySnapshot.self, from: JSONEncoder().encode(current))
+        #expect(decoded == current)
+        let edited = MemorySnapshot(section: "topic", key: "Trip", summary: "", details: ["Changed"])
+        #expect(!edited.matches(old))
+    }
+
     @Test("used memories decode through JSONDecoder, as the SSE event and the usage route send them")
     func usedMemories() throws {
         let used = try JSONDecoder().decode([UsedMemory].self, from: Data(F.usedMemories.utf8))

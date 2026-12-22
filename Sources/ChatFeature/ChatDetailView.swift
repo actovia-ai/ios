@@ -152,18 +152,36 @@ public struct ChatDetailView: View, Equatable {
         .scrollDismissesKeyboard(.interactively)
         .scrollPosition($transcriptPosition)
         .defaultScrollAnchor(searchTarget == nil ? .bottom : .top, for: .initialOffset)
+        .defaultScrollAnchor(.top, for: .alignment)
         .defaultScrollAnchor(
             transcriptFollow.anchorsToEnd && (searchTarget == nil || handledSearchID == searchTarget?.id)
                 ? .bottom : nil,
             for: .sizeChanges)
-        .defaultScrollAnchor(.top, for: .alignment)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            TranscriptEnd.isPastEnd(geometry)
+        } action: { _, pastEnd in
+            if pastEnd && transcriptFollow.anchorsToEnd {
+                transcriptPosition.scrollTo(id: TranscriptRows.endID, anchor: .bottom)
+            }
+        }
+        .onScrollGeometryChange(for: CGFloat.self, of: TranscriptEnd.followCorrectionHeight) { _, height in
+            guard height > 0, viewModel.isTurnInFlight, transcriptFollow.anchorsToEnd,
+                searchTarget == nil || handledSearchID == searchTarget?.id
+            else { return }
+            // Scroll to the actual edge rather than the estimated position of
+            // the lazy last row. No animation is queued for streaming updates.
+            transcriptPosition.scrollTo(edge: .bottom)
+        }
         .onScrollPhaseChange { _, phase, context in
             transcriptScrollActivity.update(phase)
             guard viewModel.hasLoadedHistory || !viewModel.segments.isEmpty else { return }
             let distance = TranscriptEnd.distance(context.geometry)
             // During a gesture, the bottom anchor must yield before any rich row can change size.
-            if transcriptFollow.update(phase: phase, distance: distance) {
-                transcriptPosition.scrollTo(id: TranscriptRows.endID, anchor: .bottom)
+            if transcriptFollow.update(phase: phase, distance: distance)
+                || (phase == .idle && transcriptFollow.anchorsToEnd
+                    && (TranscriptEnd.isPastEnd(context.geometry)
+                        || (viewModel.isTurnInFlight && distance > TranscriptEnd.followTolerance))) {
+                transcriptPosition.scrollTo(edge: .bottom)
             }
             requestOlderHistory()
         }
@@ -194,7 +212,7 @@ public struct ChatDetailView: View, Equatable {
         }
         // An explicit send or retry brings its pending reply into view. Finishing or attaching to a
         // turn must respect a reader who has scrolled up.
-        .onChange(of: viewModel.sendCount) { scrollToBottom(animated: true) }
+        .onChange(of: viewModel.sendCount) { scrollToBottom(animated: false) }
         .overlay(alignment: .top) {
             if !viewModel.hasLoadedHistory && viewModel.errorMessage == nil {
                 TranscriptSkeleton().allowsHitTesting(false)
@@ -319,14 +337,14 @@ public struct ChatDetailView: View, Equatable {
             // Haptics: one per user action, firing on the causal event, never on a re-render or a
             // streamed token (apple-design §13 — causality, harmony, utility). Each trigger below is a
             // plain value the view model changes exactly once per real occurrence.
-            .sensoryFeedback(.impact(weight: .light), trigger: viewModel.sendCount)
-            .sensoryFeedback(.success, trigger: viewModel.completedTurnCount)
-            .sensoryFeedback(.impact(weight: .light), trigger: viewModel.stopCount)
-            .sensoryFeedback(.selection, trigger: viewModel.choiceCount)
+            .actoviaFeedback(.impact(weight: .light), trigger: viewModel.sendCount)
+            .actoviaFeedback(.success, trigger: viewModel.completedTurnCount)
+            .actoviaFeedback(.impact(weight: .light), trigger: viewModel.stopCount)
+            .actoviaFeedback(.selection, trigger: viewModel.choiceCount)
             // Once per failure, even when a second failure has the same text.
-            .sensoryFeedback(.error, trigger: viewModel.failureCount)
-            .sensoryFeedback(.start, trigger: viewModel.recordingStartCount)
-            .sensoryFeedback(.success, trigger: viewModel.transcriptionCount)
+            .actoviaFeedback(.error, trigger: viewModel.failureCount)
+            .actoviaFeedback(.start, trigger: viewModel.recordingStartCount)
+            .actoviaFeedback(.success, trigger: viewModel.transcriptionCount)
             .alert(
                 "ios:chat.composer.micDeniedMessage",
                 isPresented: Binding(
@@ -646,7 +664,11 @@ public struct ChatDetailView: View, Equatable {
         searchMatchID = nil
         transcriptFollow.resumeFollowing()
         withAnimation(animated && !reduceMotion ? .default : nil) {
-            transcriptPosition.scrollTo(id: TranscriptRows.endID, anchor: .bottom)
+            if animated {
+                transcriptPosition.scrollTo(edge: .bottom)
+            } else {
+                transcriptPosition.scrollTo(id: TranscriptRows.endID, anchor: .bottom)
+            }
         }
     }
 }

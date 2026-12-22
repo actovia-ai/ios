@@ -130,7 +130,16 @@ public enum RunGrouper {
                         if narrates {
                             steps.append(.thinking(.init(text: text, title: thinkingTitle(text), isNarration: true)))
                         } else {
-                            layout.text(text)
+                            let compiled: [JSONValue]
+                            if case .array(let blocks)? = message.raw["compiledInteractiveUI"] {
+                                compiled = blocks.filter { block in
+                                    guard case .object(let fields) = block, let body = fields["body"]?.stringValue else { return false }
+                                    return text.contains(body)
+                                }
+                            } else {
+                                compiled = []
+                            }
+                            layout.text(text, compiledInteractiveUI: compiled)
                         }
                     default:
                         break
@@ -188,8 +197,16 @@ public enum RunGrouper {
                     }
                     continue
                 }
-                if hadStep { settle(message) { $0.status = .succeeded } }
                 let output = payload(of: message)
+                if hadStep {
+                    settle(message) {
+                        $0.status = .succeeded
+                        if name == "image_generation",
+                            let output, let result = ImageGenerationResult(json: output) {
+                            $0.hasGeneratedImage = result.images.contains { GeneratedImageSource($0) != nil }
+                        }
+                    }
+                }
                 if name == "update_memory" {
                     let result = output.flatMap(MemoryUpdateResult.init(json:))
                     settleMemoryUpdate(MemoryUpdate(id: message.toolCallId ?? message.id, status: .succeeded, result: result))
@@ -237,7 +254,7 @@ public enum RunGrouper {
     /// after the text that asked for it, before the text that follows — only ever added at the end.
     private struct TurnLayout {
         private enum Piece {
-            case text(String)
+            case text(String, [JSONValue])
             case call(String)
             case card(ToolCard)
             case media(AssistantTurn.MediaBlock)
@@ -247,7 +264,9 @@ public enum RunGrouper {
         private var calls: Set<String> = []
         private var cards: [String: ToolCard] = [:]
 
-        mutating func text(_ text: String) { pieces.append(.text(text)) }
+        mutating func text(_ text: String, compiledInteractiveUI: [JSONValue] = []) {
+            pieces.append(.text(text, compiledInteractiveUI))
+        }
 
         mutating func media(_ media: AssistantTurn.MediaBlock) { pieces.append(.media(media)) }
 
@@ -269,7 +288,7 @@ public enum RunGrouper {
             AssistantTurn.Block.numbered(
                 pieces.compactMap { piece in
                     switch piece {
-                    case .text(let text): .text(AssistantTurn.TextBlock(id: "", text: text))
+                    case .text(let text, let compiled): .text(AssistantTurn.TextBlock(id: "", text: text, compiledInteractiveUI: compiled))
                     case .call(let id): cards[id].map(AssistantTurn.Block.card)
                     case .card(let card): .card(card)
                     case .media(let media): .media(media)
@@ -310,9 +329,11 @@ public enum RunGrouper {
         }
         var summary: String?
         var code: String?
+        var imagePrompt: String?
         var itinerary: ItineraryScale?
         switch name {
         case "terminal": code = pick("command")
+        case "image_generation": imagePrompt = pick("prompt")
         case "web_search", "search_chat_history": summary = pick("query")
         case "web_fetch": summary = pick("url")
         case "read_file", "write_file", "edit_file": summary = pick("path") ?? pick("filePath")
@@ -327,7 +348,7 @@ public enum RunGrouper {
         default: break
         }
         return AssistantTurn.ToolCallStep(
-            id: id, name: name, argumentSummary: summary, codeArgument: code, itinerary: itinerary,
+            id: id, name: name, argumentSummary: summary, codeArgument: code, imagePrompt: imagePrompt, itinerary: itinerary,
             status: .pending, errorText: nil, results: [])
     }
 

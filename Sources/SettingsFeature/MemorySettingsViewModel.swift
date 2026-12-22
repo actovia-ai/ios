@@ -325,7 +325,7 @@ public struct MemoryDraft: Equatable, Sendable {
     public init(entry: MemoryEntry) {
         self.init(
             section: MemorySection(rawValue: entry.section) ?? .topic, key: entry.key, summary: entry.summary,
-            detailsText: entry.details.joined(separator: "\n"))
+            detailsText: entry.details.map(MemoryDetailText.display).joined(separator: "\n"))
     }
 
     var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -349,7 +349,27 @@ public struct MemoryDraft: Equatable, Sendable {
         var patch = MemoryPatchBody()
         if trimmedKey != entry.key { patch.key = trimmedKey }
         if trimmedSummary != entry.summary { patch.summary = trimmedSummary }
-        if details != entry.details { patch.details = details }
+        if detailsText != entry.details.map(MemoryDetailText.display).joined(separator: "\n") {
+            var remaining = entry.details.map { (value: $0, lines: Self.details(from: MemoryDetailText.display($0))) }
+                .sorted { $0.lines.count > $1.lines.count }
+            let next = details
+            var restored: [String] = []
+            var position = 0
+            while position < next.count {
+                if let index = remaining.firstIndex(where: { entry in
+                    !entry.lines.isEmpty && position + entry.lines.count <= next.count
+                        && Array(next[position..<(position + entry.lines.count)]) == entry.lines
+                }) {
+                    let original = remaining.remove(at: index)
+                    restored.append(original.value)
+                    position += original.lines.count
+                } else {
+                    restored.append(next[position])
+                    position += 1
+                }
+            }
+            if restored != entry.details { patch.details = restored }
+        }
         return patch
     }
 }

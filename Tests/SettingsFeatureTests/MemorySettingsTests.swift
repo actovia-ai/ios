@@ -201,6 +201,17 @@ struct MemorySettingsViewModelTests {
         #expect(body["details"] as? [String] == ["Goldberg", "Tabula Rasa"])
     }
 
+    @Test("memory detail editor hides provenance and preserves it on unchanged lines")
+    func detailProvenance() {
+        let original = "[User reported · 2026-12-22] Longtime Zelda fan"
+        let entry = MemoryEntry(id: "entry", section: "topic", key: "Zelda", details: [original])
+        var draft = MemoryDraft(entry: entry)
+        #expect(draft.detailsText == "Longtime Zelda fan")
+        #expect(draft.patch(from: entry).isEmpty)
+        draft.detailsText += "\nKnows Ocarina of Time"
+        #expect(draft.patch(from: entry).details == [original, "Knows Ocarina of Time"])
+    }
+
     @Test("a renamed title is sent trimmed, and an unchanged draft sends nothing")
     func renameAndNoop() async throws {
         let server = server()

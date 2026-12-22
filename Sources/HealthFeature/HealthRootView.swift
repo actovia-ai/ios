@@ -1,3 +1,4 @@
+import OdyKit
 import Models
 import NetworkingKit
 import SwiftUI
@@ -101,7 +102,7 @@ public struct HealthRootView: View {
         } message: {
             Text(Self.clearMessageText)
         }
-        .sensoryFeedback(.success, trigger: cleared)
+        .actoviaFeedback(.success, trigger: cleared)
     }
 
     /// An open of Health: the day and its note, then the period reports that are due.

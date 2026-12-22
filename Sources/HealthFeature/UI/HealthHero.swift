@@ -132,8 +132,8 @@ struct HealthHero: View {
                     onEnd: { t, v in release(translation: t, velocity: v, width: proxy.size.width) }))
         }
         .aspectRatio(300 / (236 - HeroScene.lift), contentMode: .fit)
-        .sensoryFeedback(.selection, trigger: stageTick)
-        .sensoryFeedback(.selection, trigger: atNow) { _, home in home }
+        .actoviaFeedback(.selection, trigger: stageTick)
+        .actoviaFeedback(.selection, trigger: atNow) { _, home in home }
     }
 
     private var accessibilityValue: String {
@@ -433,7 +433,7 @@ private struct Bindle: View {
                 SpringKeyframe(1, duration: 0.6, spring: Spring(response: 0.35, dampingRatio: 0.4))
             }
         }
-        .sensoryFeedback(.success, trigger: bounce)
+        .actoviaFeedback(.success, trigger: bounce)
         .accessibilityHidden(true)
     }
 }

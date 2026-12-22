@@ -1,3 +1,4 @@
+import OdyKit
 import ChatFeature
 import Models
 import SwiftUI
@@ -122,7 +123,7 @@ public struct GroupListSection: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: deletedTrigger)
+        .actoviaFeedback(.impact(weight: .medium), trigger: deletedTrigger)
     }
 
     private var searchField: some View {

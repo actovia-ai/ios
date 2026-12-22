@@ -31,3 +31,38 @@ public enum OdyPalette {
 public enum OdyGestures {
     public static let claimsHorizontal = "actovia.claims-horizontal"
 }
+
+
+/// The device-local preference for Actovia's custom haptic feedback.
+public enum ActoviaHaptics {
+    public static let preferenceKey = "actovia.hapticFeedback"
+}
+
+private struct ActoviaHapticModifier<Trigger: Equatable>: ViewModifier {
+    @AppStorage(ActoviaHaptics.preferenceKey) private var enabled = true
+    let trigger: Trigger
+    let feedback: (Trigger, Trigger) -> SensoryFeedback?
+
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(trigger: trigger) { old, new in
+            enabled ? feedback(old, new) : nil
+        }
+    }
+}
+
+public extension View {
+    func actoviaFeedback<Trigger: Equatable>(
+        _ feedback: SensoryFeedback, trigger: Trigger,
+        condition: @escaping (Trigger, Trigger) -> Bool = { _, _ in true }
+    ) -> some View {
+        modifier(ActoviaHapticModifier(trigger: trigger) { old, new in
+            condition(old, new) ? feedback : nil
+        })
+    }
+
+    func actoviaFeedback<Trigger: Equatable>(
+        trigger: Trigger, feedback: @escaping (Trigger, Trigger) -> SensoryFeedback?
+    ) -> some View {
+        modifier(ActoviaHapticModifier(trigger: trigger, feedback: feedback))
+    }
+}

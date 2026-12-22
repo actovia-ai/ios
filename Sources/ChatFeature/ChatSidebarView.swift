@@ -1,3 +1,4 @@
+import OdyKit
 import Combine
 import Models
 import NetworkingKit
@@ -434,11 +435,11 @@ public struct ChatSidebarView<Workspaces: View, Lists: View>: View {
             // Haptics: the causal event only — the alert's own appearance, and a delete once the
             // row is actually gone (apple-design §13). Neither fires for the tap that opens the
             // context menu, and a failed delete gets only the error haptic above.
-            .sensoryFeedback(trigger: list.showsErrorAlert) { old, new in
+            .actoviaFeedback(trigger: list.showsErrorAlert) { old, new in
                 !old && new ? .error : nil
             }
-            .sensoryFeedback(.impact(weight: .medium), trigger: deletedTrigger)
-            .sensoryFeedback(.success, trigger: copiedTrigger)
+            .actoviaFeedback(.impact(weight: .medium), trigger: deletedTrigger)
+            .actoviaFeedback(.success, trigger: copiedTrigger)
         }
         // Search takes the screen, Hikki's way (owner, 2026-10-23): the field and Cancel on top, Recents under
         // it until something is typed, then the matches. On a narrow screen it covers everything; on a wide one

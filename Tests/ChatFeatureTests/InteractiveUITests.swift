@@ -1,3 +1,4 @@
+import Foundation
 import Models
 import SwiftUI
 import Testing
@@ -36,6 +37,33 @@ struct InteractiveUITests {
         let annotated = try #require(await compiler.compile(v7, closed: true))
         #expect(await compiler.resolve(annotated, values: [:])?.map(\.type) == [.toggle])
         #expect(await compiler.resolve(annotated, values: ["on": 1])?.map(\.type) == [.toggle, .text])
+    }
+
+    @Test func fullHugeiconsCatalogResolvesNamesAliasesAndFallback() async throws {
+        let catalog = InteractiveHugeicons.shared
+        let rocket = try #require(await catalog.glyph("Rocket01Icon"))
+        let alias = try #require(await catalog.glyph("rocket-01"))
+        let branch = try #require(await catalog.glyph("GitBranchIcon"))
+        let circle = try #require(await catalog.glyph("CircleIcon"))
+        let unknown = try #require(await catalog.glyph("DoesNotExistIcon"))
+        #expect(rocket.count > 1)
+        #expect(rocket.map(\.attributes) == alias.map(\.attributes))
+        #expect(rocket.map(\.attributes) != branch.map(\.attributes))
+        #expect(circle.map(\.attributes) == unknown.map(\.attributes))
+        let source = #"<UI version="9"><Icon name="Rocket01Icon" /></UI>"#
+        #expect(await InteractiveUICompiler.shared.compile(source, closed: true)?.nodes.first?.text("name") == "Rocket01Icon")
+        #expect(await InteractiveUICompiler.shared.compile(source.replacingOccurrences(of: "version=\"9\"", with: "version=\"8\""), closed: true) == nil)
+    }
+
+    @Test func numericFunctionsMatchTheSharedRuntimeAndDecodeServerDocuments() async throws {
+        let compiler = InteractiveUICompiler.shared
+        let source = #"<UI version="9"><Slider label="Seats" bind="x" min="0" max="10" step="1" default="5" /><Metric label="Total" value="round(clamp(x * 1.5 - 2, 0, 10)) + abs(-2)" /></UI>"#
+        let document = try #require(await compiler.compile(source, closed: true))
+        let wire = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(document))
+        #expect(await compiler.decode(wire) == document)
+        #expect(document.nodes.last?.value(in: document.defaults) == 8)
+        #expect(document.nodes.last?.value(in: ["x": 10]) == 12)
+        #expect(await compiler.compile(source.replacingOccurrences(of: "version=\"9\"", with: "version=\"8\""), closed: true) == nil)
     }
 
     @Test func markingKeepsTwoBlocksAndSkipsNestedAndSettledIncompleteFences() {
@@ -77,6 +105,15 @@ struct InteractiveUITests {
         #expect(document.nodes.last?.value(in: ["x": 35]) == 71)
         #expect(await InteractiveUICompiler.shared.compile("<UI version=\"3\"><script /></UI>", closed: true) == nil)
         #expect(await InteractiveUICompiler.shared.compile("<UI version=\"3\"><Media ref=\"https://example.test/a\" /></UI>", closed: true) == nil)
+    }
+
+    @Test func mediaAspectClassificationHandlesPortraitLandscapeAndSquare() {
+        #expect(InteractiveMediaOrientation(width: 160, height: 110) == .landscape)
+        #expect(InteractiveMediaOrientation(width: 110, height: 160) == .portrait)
+        #expect(InteractiveMediaOrientation(width: 100, height: 105) == .square)
+        #expect(InteractiveMediaOrientation(width: 0, height: 100) == nil)
+        #expect(InteractiveMediaOrientation.landscape.ratio == 4.0 / 3)
+        #expect(InteractiveMediaOrientation.portrait.compactWidth < InteractiveMediaOrientation.landscape.compactWidth)
     }
 
     @MainActor

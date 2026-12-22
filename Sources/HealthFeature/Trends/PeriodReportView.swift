@@ -96,7 +96,7 @@ struct PeriodReportView: View {
                     columnWidth: HealthLayout.columnWidth, onSend: onAsk)
             }
         }
-        .sensoryFeedback(.success, trigger: rewritten)
+        .actoviaFeedback(.success, trigger: rewritten)
     }
 
     /// The stories, the comparisons, the idea, then when it was written (and how many days it had).

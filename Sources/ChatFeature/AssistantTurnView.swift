@@ -230,16 +230,7 @@ struct AssistantTurnView: View, Equatable {
             MarkdownCitationGroupAction { ranks in citationSheet = SourcesSheetModel(turn: turn, markers: ranks) }
         )
         .sheet(item: $citationSheet) { SourcesSheet(model: $0) }
-        .contextMenu {
-            if let actionBar, !isStreaming {
-                Button("common:action.copy", systemImage: "doc.on.doc") {
-                    UIPasteboard.general.string = actionBar.copyText
-                }
-                if actionBar.showsSources {
-                    Button("chat:messageAction.sources", systemImage: "link") { showSources(turn.id, nil) }
-                }
-            }
-        }
+
     }
 }
 
@@ -353,7 +344,8 @@ extension AssistantTurnView {
                     \.markdownFencedBlocks,
                     InteractiveUIFences.renderer(
                         in: markup, other: holdsBlock ? fenced : nil, media: markupMedia,
-                        citations: citations, onCitationTap: onCitationTap
+                        citations: citations, onCitationTap: onCitationTap,
+                        compiledInteractiveUI: text.compiledInteractiveUI, streaming: isArriving
                     )
                 )
             case .card(let card):
